@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   ],
   poweredByHeader: false,
   output: "standalone",
+  // Browser tests depend on backend packages and are checked by npm run typecheck.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   distDir: process.env.NEXT_DIST_DIR || ".next",
   async rewrites() {
     const backend = (process.env.API_BASE_URL || "http://127.0.0.1:3001").replace(/\/$/, "");

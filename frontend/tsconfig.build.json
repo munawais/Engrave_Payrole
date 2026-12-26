@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "node_modules",
+    "e2e",
+    "playwright.config.ts",
+    "app/**/*backup*.tsx",
+    "app/**/*bacup*.tsx",
+    "app/**/*b4*.tsx",
+    "app/**/27-8-26page.tsx",
+    "app/**/page.optionA.tsx"
+  ]
+}
