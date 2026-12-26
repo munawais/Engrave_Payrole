@@ -1,0 +1,142 @@
+﻿import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../prisma.service';
+import { AddMemberDto, CompanyRoleValue } from './dto/add-member.dto';
+import { UpdateMemberDto } from './dto/update-member.dto';
+
+type CompanyRole = 'OWNER' | 'PAYROLL_SUPERVISOR' | 'ACCOUNTS_MANAGER' | 'PAYROLL_CLERK' | 'ACCOUNTANT' | 'HR_MANAGER' | 'EMPLOYEE_SELF_SERVICE' | 'AUDITOR';
+
+@Injectable()
+export class CompanyMembershipService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async listMembers(companyId: string, organizationId: string, userId: string) {
+    const membership = await this.prisma.companyMembership.findFirst({
+      where: { userId, companyId, isActive: true },
+    });
+    if (!membership) {
+      throw new ForbiddenException('You do not have access to this company');
+    }
+
+    const members = await this.prisma.companyMembership.findMany({
+      where: { companyId, isActive: true },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+      orderBy: { assignedAt: 'desc' },
+    });
+
+    return members.map((m) => ({
+      id: m.id,
+      userId: m.userId,
+      email: m.user.email,
+      firstName: m.user.firstName,
+      lastName: m.user.lastName,
+      role: m.role,
+      isOwner: m.isOwner,
+      canManageRoles: m.canManageRoles,
+      isActive: m.isActive,
+      assignedAt: m.assignedAt,
+    }));
+  }
+
+  async addMember(companyId: string, organizationId: string, actorUserId: string, dto: AddMemberDto) {
+    const actorMembership = await this.prisma.companyMembership.findFirst({
+      where: { userId: actorUserId, companyId, isActive: true },
+    });
+    if (!actorMembership || (!actorMembership.isOwner && !actorMembership.canManageRoles)) {
+      throw new ForbiddenException('Only owners or users with role management permission can add members');
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: { email: dto.email, organizationId },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found in your organization');
+    }
+
+    const existing = await this.prisma.companyMembership.findFirst({
+      where: { companyId, userId: user.id },
+    });
+    if (existing) {
+      throw new BadRequestException('User is already a member of this company');
+    }
+
+    const created = await this.prisma.companyMembership.create({
+      data: {
+        companyId,
+        userId: user.id,
+        role: dto.role as CompanyRole,
+        isOwner: false,
+        canManageRoles: dto.role === 'OWNER',
+        isActive: true,
+        assignedByUserId: actorUserId,
+      },
+    });
+
+    return {
+      id: created.id,
+      userId: created.userId,
+      role: created.role,
+      isOwner: created.isOwner,
+      canManageRoles: created.canManageRoles,
+      isActive: created.isActive,
+      assignedAt: created.assignedAt,
+    };
+  }
+
+  async updateMember(
+    companyId: string,
+    organizationId: string,
+    actorUserId: string,
+    membershipId: string,
+    dto: UpdateMemberDto,
+  ) {
+    const membership = await this.prisma.companyMembership.findUnique({
+      where: { id: membershipId },
+    });
+    if (!membership || membership.companyId !== companyId) {
+      throw new NotFoundException('Membership not found');
+    }
+
+    const actorMembership = await this.prisma.companyMembership.findFirst({
+      where: { userId: actorUserId, companyId, isActive: true },
+    });
+    if (!actorMembership || (!actorMembership.isOwner && !actorMembership.canManageRoles)) {
+      throw new ForbiddenException('Only owners or users with role management permission can change members');
+    }
+
+    if (membership.isOwner && !actorMembership.isOwner) {
+      throw new ForbiddenException('Only an owner can modify another owner membership');
+    }
+
+    const data: any = {};
+    if (dto.role !== undefined) {
+      data.role = dto.role as CompanyRole;
+    }
+    if (dto.isActive !== undefined) {
+      data.isActive = dto.isActive;
+    }
+
+    const updated = await this.prisma.companyMembership.update({
+      where: { id: membershipId },
+      data,
+    });
+
+    return {
+      id: updated.id,
+      userId: updated.userId,
+      role: updated.role,
+      isOwner: updated.isOwner,
+      canManageRoles: updated.canManageRoles,
+      isActive: updated.isActive,
+      assignedAt: updated.assignedAt,
+    };
+  }
+}

@@ -1,0 +1,88 @@
+﻿import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import { CreateEmployeeDto, UpdateEmployeeDto } from './dto/employee.dto';
+
+const prisma = new PrismaClient();
+
+@Injectable()
+export class EmployeeService {
+  private async verifyCompanyAccess(organizationId: string, companyId: string) {
+    const company = await prisma.company.findUnique({ where: { id: companyId } });
+    if (!company) throw new NotFoundException('Company not found');
+    if (company.organizationId !== organizationId) throw new ForbiddenException('You do not have access to this company');
+    return company;
+  }
+
+  
+  private async generateEmployeeNumber(companyId: string): Promise<string> {
+    const last = await prisma.employee.findFirst({
+      where: { companyId },
+      orderBy: { employeeNumber: 'desc' },
+      select: { employeeNumber: true },
+    });
+    const nextNum = last
+      ? parseInt(last.employeeNumber.replace(/\D/g, '') || '0', 10) + 1
+      : 1;
+    return `EMP-${nextNum.toString().padStart(4, '0')}`;
+  }
+async create(organizationId: string, dto: CreateEmployeeDto) {
+      await this.verifyCompanyAccess(organizationId, dto.companyId);
+      const employeeNumber = dto.employeeNumber ?? await this.generateEmployeeNumber(dto.companyId);
+      return prisma.employee.create({
+        data: {
+          ...dto,
+          employeeNumber,
+          hireDate: new Date(dto.hireDate),
+          company: { connect: { id: dto.companyId } },
+        },
+      });
+    }
+
+  async findAllByCompany(organizationId: string, companyId: string) {
+    await this.verifyCompanyAccess(organizationId, companyId);
+    return prisma.employee.findMany({ where: { companyId, isActive: true }, orderBy: { createdAt: 'desc' } });
+  }
+
+  async findAllByCompanyIncludingInactive(organizationId: string, companyId: string) {
+    await this.verifyCompanyAccess(organizationId, companyId);
+    return prisma.employee.findMany({ where: { companyId }, orderBy: { createdAt: 'desc' } });
+  }
+
+  async findOne(organizationId: string, id: string) {
+    const employee = await prisma.employee.findUnique({ where: { id } });
+    if (!employee) throw new NotFoundException('Employee not found');
+    await this.verifyCompanyAccess(organizationId, employee.companyId);
+    return employee;
+  }
+
+  async update(organizationId: string, id: string, dto: UpdateEmployeeDto) {
+    const employee = await this.findOne(organizationId, id);
+    const data: Record<string, unknown> = {};
+    if (dto.employeeNumber !== undefined) data.employeeNumber = dto.employeeNumber;
+    if (dto.sin !== undefined) data.sin = dto.sin;
+    if (dto.firstName !== undefined) data.firstName = dto.firstName;
+    if (dto.lastName !== undefined) data.lastName = dto.lastName;
+    if (dto.email !== undefined) data.email = dto.email;
+    if (dto.province !== undefined) data.province = dto.province;
+    if (dto.hireDate !== undefined) data.hireDate = new Date(dto.hireDate);
+    if (dto.terminationDate !== undefined) data.terminationDate = dto.terminationDate === null ? null : new Date(dto.terminationDate);
+    if (dto.terminationReason !== undefined) data.terminationReason = dto.terminationReason;
+    if (dto.payType !== undefined) data.payType = dto.payType;
+    if (dto.payFrequency !== undefined) data.payFrequency = dto.payFrequency;
+    if (dto.salaryRate !== undefined) data.salaryRate = dto.salaryRate;
+    if (dto.hourlyRate !== undefined) data.hourlyRate = dto.hourlyRate;
+    if (dto.commissionRate !== undefined) data.commissionRate = dto.commissionRate;
+    if (dto.vacationPercent !== undefined) data.vacationPercent = dto.vacationPercent;
+    if (dto.td1Federal !== undefined) data.td1Federal = dto.td1Federal;
+    if (dto.td1Provincial !== undefined) data.td1Provincial = dto.td1Provincial;
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    return prisma.employee.update({ where: { id: employee.id }, data: data as any });
+  }
+
+  async remove(organizationId: string, id: string) {
+    const employee = await this.findOne(organizationId, id);
+    return prisma.employee.update({ where: { id: employee.id }, data: { isActive: false, terminationDate: new Date() } });
+  }
+}
+
+

@@ -1,0 +1,579 @@
+'use client';
+
+import { useParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+
+const API = 'http://localhost:3001/api';
+
+type Member = {
+  id: string;
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+  isOwner: boolean;
+  canManageRoles: boolean;
+  isActive: boolean;
+  mustChangePassword?: boolean;
+  assignedAt: string;
+};
+
+type Company = {
+  id: string;
+  name: string;
+};
+
+const roles = [
+  ['OWNER', 'Owner'],
+  ['PAYROLL_SUPERVISOR', 'Payroll Supervisor'],
+  ['ACCOUNTS_MANAGER', 'Accounts Manager'],
+  ['PAYROLL_CLERK', 'Payroll Clerk'],
+  ['ACCOUNTANT', 'Accountant'],
+  ['HR_MANAGER', 'HR Manager'],
+  ['EMPLOYEE_SELF_SERVICE', 'Employee Self Service'],
+  ['AUDITOR', 'Auditor'],
+] as const;
+
+function getErrorMessage(data: unknown, fallback: string) {
+  if (typeof data === 'object' && data !== null && 'message' in data) {
+    const message = (data as { message?: unknown }).message;
+    if (Array.isArray(message)) return message.join(', ');
+    if (typeof message === 'string') return message;
+  }
+  return fallback;
+}
+
+export default function CompanyMembersPage() {
+  const params = useParams();
+  const routeCompanyId = params.companyId;
+  const companyId = Array.isArray(routeCompanyId)
+    ? routeCompanyId[0]
+    : routeCompanyId || '';
+
+  const [members, setMembers] = useState<Member[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('PAYROLL_CLERK');
+  const [temporaryPassword, setTemporaryPassword] = useState('');
+  const [confirmTemporaryPassword, setConfirmTemporaryPassword] = useState('');
+
+  const token =
+    typeof window !== 'undefined'
+      ? localStorage.getItem('accessToken')
+      : null;
+
+  const authHeaders = token
+    ? { Authorization: 'Bearer ' + token }
+    : {};
+
+  const companiesArray = Array.isArray(companies) ? companies : [];
+
+  const currentCompany = useMemo(
+    () => companiesArray.find((company) => company.id === companyId),
+    [companiesArray, companyId],
+  );
+
+  useEffect(() => {
+    if (!token) {
+      window.location.href = '/';
+      return;
+    }
+
+    async function loadCompanies() {
+      try {
+        const response = await fetch(API + '/companies', {
+          headers: authHeaders,
+        });
+        const data: unknown = await response.json();
+
+        if (!response.ok || !Array.isArray(data)) {
+          throw new Error(getErrorMessage(data, 'Unable to load companies'));
+        }
+
+        setCompanies(data as Company[]);
+      } catch (loadError) {
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : 'Unable to load companies',
+        );
+      }
+    }
+
+    loadCompanies();
+  }, [token]);
+
+  useEffect(() => {
+    if (!companyId || !token) return;
+
+    loadMembers();
+  }, [companyId, token]);
+
+  async function loadMembers() {
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch(
+        API + '/companies/' + companyId + '/members',
+        { headers: authHeaders },
+      );
+      const data: unknown = await response.json();
+
+      if (!response.ok || !Array.isArray(data)) {
+        throw new Error(getErrorMessage(data, 'Unable to load members'));
+      }
+
+      setMembers(data as Member[]);
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : 'Unable to load members',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function clearCreateForm() {
+    setFirstName('');
+    setLastName('');
+    setEmail('');
+    setRole('PAYROLL_CLERK');
+    setTemporaryPassword('');
+    setConfirmTemporaryPassword('');
+  }
+
+  async function createSubUser(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+
+    if (temporaryPassword !== confirmTemporaryPassword) {
+      setError('Temporary password and confirmation do not match.');
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const response = await fetch(
+        API + '/companies/' + companyId + '/members',
+        {
+          method: 'POST',
+          headers: {
+            ...authHeaders,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            firstName,
+            lastName,
+            email,
+            role,
+            temporaryPassword,
+          }),
+        },
+      );
+
+      const data: unknown = await response.json();
+
+      if (!response.ok) {
+        throw new Error(getErrorMessage(data, 'Unable to create sub-user'));
+      }
+
+      setMessage(
+        'Sub-user created. Give the temporary password to the user securely. They must change it when they sign in.',
+      );
+      clearCreateForm();
+      setShowAddForm(false);
+      await loadMembers();
+    } catch (createError) {
+      setError(
+        createError instanceof Error
+          ? createError.message
+          : 'Unable to create sub-user',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updateRole(memberId: string, newRole: string) {
+    setSaving(true);
+    setError('');
+    setMessage('');
+
+    try {
+      const response = await fetch(
+        API + '/companies/' + companyId + '/members/' + memberId,
+        {
+          method: 'PATCH',
+          headers: {
+            ...authHeaders,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ role: newRole }),
+        },
+      );
+
+      const data: unknown = await response.json();
+
+      if (!response.ok) {
+        throw new Error(getErrorMessage(data, 'Unable to update role'));
+      }
+
+      setMessage('Member role updated.');
+      await loadMembers();
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : 'Unable to update role',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function revokeAccess(member: Member) {
+    if (member.isOwner) {
+      setError('Owner access cannot be revoked from this page.');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      'Revoke ' + member.email + ' access to this company?',
+    );
+
+    if (!confirmed) return;
+
+    setSaving(true);
+    setError('');
+    setMessage('');
+
+    try {
+      const response = await fetch(
+        API + '/companies/' + companyId + '/members/' + member.id,
+        {
+          method: 'PATCH',
+          headers: {
+            ...authHeaders,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ isActive: false }),
+        },
+      );
+
+      const data: unknown = await response.json();
+
+      if (!response.ok) {
+        throw new Error(getErrorMessage(data, 'Unable to revoke access'));
+      }
+
+      setMessage('Company access revoked.');
+      await loadMembers();
+    } catch (revokeError) {
+      setError(
+        revokeError instanceof Error
+          ? revokeError.message
+          : 'Unable to revoke access',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-100 text-slate-900">
+      <header className="border-b bg-white px-6 py-4 shadow-sm">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
+          <div>
+            <a href="/dashboard" className="text-2xl font-bold text-blue-700">
+              PayrollCloud
+            </a>
+            <p className="text-sm text-slate-500">Company members</p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <label className="text-sm text-slate-600">
+              Company
+              <select
+                value={companyId}
+                onChange={(event) => {
+                  const nextCompanyId = event.target.value;
+                  if (nextCompanyId) {
+                    window.location.href =
+                      '/settings/companies/' + nextCompanyId + '/members';
+                  }
+                }}
+                className="ml-2 rounded-lg border px-3 py-2 text-slate-900"
+              >
+                <option value="">Select company</option>
+                {companiesArray.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('payrollUser');
+                sessionStorage.clear();
+                window.location.href = '/';
+              }}
+              className="rounded-lg border px-4 py-2 text-sm"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-7xl p-6">
+        <a
+          href="/dashboard"
+          className="text-sm font-medium text-blue-700 hover:underline"
+        >
+          Back to dashboard
+        </a>
+
+        <h1 className="mt-3 text-3xl font-bold">Company members</h1>
+        <p className="mt-2 text-slate-600">
+          {currentCompany
+            ? 'Manage access for ' + currentCompany.name + '.'
+            : 'Manage access for the selected company.'}
+        </p>
+
+        {message ? (
+          <div className="mt-5 rounded-lg border border-green-200 bg-green-50 p-4 text-green-800">
+            {message}
+          </div>
+        ) : null}
+
+        {error ? (
+          <div className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
+            {error}
+          </div>
+        ) : null}
+
+        <section className="mt-8 rounded-xl bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-bold">Members</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Add subordinate users and assign their company access.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowAddForm((current) => !current);
+                setError('');
+                setMessage('');
+              }}
+              disabled={!companyId}
+              className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:bg-slate-400"
+            >
+              {showAddForm ? 'Close form' : 'Create sub-user'}
+            </button>
+          </div>
+
+          {showAddForm ? (
+            <form
+              onSubmit={createSubUser}
+              className="mt-6 grid gap-4 rounded-lg border border-blue-200 bg-blue-50 p-5 md:grid-cols-2"
+            >
+              <div className="md:col-span-2">
+                <h3 className="font-semibold text-blue-950">New sub-user</h3>
+                <p className="mt-1 text-sm text-blue-900">
+                  The user will belong to your organization and have access only
+                  to this company. They must change their password at first sign-in.
+                </p>
+              </div>
+
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                First name
+                <input
+                  required
+                  value={firstName}
+                  onChange={(event) => setFirstName(event.target.value)}
+                  className="rounded border bg-white p-3"
+                  placeholder="First name"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Last name
+                <input
+                  required
+                  value={lastName}
+                  onChange={(event) => setLastName(event.target.value)}
+                  className="rounded border bg-white p-3"
+                  placeholder="Last name"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Email address
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className="rounded border bg-white p-3"
+                  placeholder="person@example.com"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Company role
+                <select
+                  value={role}
+                  onChange={(event) => setRole(event.target.value)}
+                  className="rounded border bg-white p-3"
+                >
+                  {roles.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Temporary password
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  value={temporaryPassword}
+                  onChange={(event) =>
+                    setTemporaryPassword(event.target.value)
+                  }
+                  className="rounded border bg-white p-3"
+                  placeholder="At least 12 characters"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Confirm temporary password
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  value={confirmTemporaryPassword}
+                  onChange={(event) =>
+                    setConfirmTemporaryPassword(event.target.value)
+                  }
+                  className="rounded border bg-white p-3"
+                  placeholder="Enter it again"
+                />
+              </label>
+
+              <div className="rounded-lg bg-white p-3 text-sm text-slate-600 md:col-span-2">
+                Temporary password requirements: 12 or more characters, including
+                an uppercase letter, lowercase letter, number, and symbol.
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white disabled:bg-slate-400 md:col-span-2"
+              >
+                {saving ? 'Creating sub-user...' : 'Create sub-user'}
+              </button>
+            </form>
+          ) : null}
+
+          {loading ? (
+            <p className="mt-6 text-slate-500">Loading members...</p>
+          ) : members.length === 0 ? (
+            <p className="mt-6 text-slate-500">
+              No active members were found for this company.
+            </p>
+          ) : (
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full min-w-[1050px] text-left text-sm">
+                <thead>
+                  <tr className="border-b text-slate-500">
+                    <th className="px-3 py-3">Name</th>
+                    <th className="px-3 py-3">Email</th>
+                    <th className="px-3 py-3">Role</th>
+                    <th className="px-3 py-3">Owner</th>
+                    <th className="px-3 py-3">Password status</th>
+                    <th className="px-3 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.map((member) => (
+                    <tr key={member.id} className="border-b">
+                      <td className="px-3 py-4 font-medium">
+                        {member.firstName} {member.lastName}
+                      </td>
+                      <td className="px-3 py-4">{member.email}</td>
+                      <td className="px-3 py-4">
+                        <select
+                          value={member.role}
+                          onChange={(event) =>
+                            updateRole(member.id, event.target.value)
+                          }
+                          disabled={saving || member.isOwner}
+                          className="rounded border p-2 disabled:bg-slate-100"
+                        >
+                          {roles.map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-3 py-4">
+                        {member.isOwner ? 'Yes' : 'No'}
+                      </td>
+                      <td className="px-3 py-4">
+                        {member.mustChangePassword
+                          ? 'Must change at first sign-in'
+                          : 'Active'}
+                      </td>
+                      <td className="px-3 py-4">
+                        {member.isOwner ? (
+                          <span className="text-slate-500">
+                            Owner protected
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => revokeAccess(member)}
+                            disabled={saving}
+                            className="rounded border border-red-300 px-3 py-1 text-red-700 disabled:opacity-50"
+                          >
+                            Revoke access
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </section>
+    </main>
+  );
+}

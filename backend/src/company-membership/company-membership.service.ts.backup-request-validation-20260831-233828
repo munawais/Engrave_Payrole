@@ -1,0 +1,347 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { CompanyRole } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import { PrismaService } from '../prisma.service';
+import { AddMemberDto } from './dto/add-member.dto';
+import { UpdateMemberDto } from './dto/update-member.dto';
+
+const ROLE_VALUES: CompanyRole[] = [
+  'OWNER',
+  'PAYROLL_CLERK',
+  'PAYROLL_SUPERVISOR',
+  'ACCOUNTS_MANAGER',
+  'ACCOUNTANT',
+  'HR_MANAGER',
+  'EMPLOYEE_SELF_SERVICE',
+  'AUDITOR',
+];
+
+function toCompanyRole(value: string): CompanyRole {
+  if (!ROLE_VALUES.includes(value as CompanyRole)) {
+    throw new BadRequestException('Invalid company role');
+  }
+
+  return value as CompanyRole;
+}
+
+function validateTemporaryPassword(password: string) {
+  if (password.length < 12) {
+    throw new BadRequestException(
+      'Temporary password must be at least 12 characters long',
+    );
+  }
+
+  if (!/[a-z]/.test(password)) {
+    throw new BadRequestException(
+      'Temporary password must include a lowercase letter',
+    );
+  }
+
+  if (!/[A-Z]/.test(password)) {
+    throw new BadRequestException(
+      'Temporary password must include an uppercase letter',
+    );
+  }
+
+  if (!/\d/.test(password)) {
+    throw new BadRequestException(
+      'Temporary password must include a number',
+    );
+  }
+
+  if (!/[^A-Za-z0-9]/.test(password)) {
+    throw new BadRequestException(
+      'Temporary password must include a symbol',
+    );
+  }
+}
+
+@Injectable()
+export class CompanyMembershipService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private async ensureCompanyInOrganization(
+    companyId: string,
+    organizationId: string,
+  ) {
+    const company = await this.prisma.company.findFirst({
+      where: {
+        id: companyId,
+        organizationId,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        name: true,
+      },
+    });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    return company;
+  }
+
+  private async ensureRoleManager(companyId: string, actorUserId: string) {
+    const actorMembership = await this.prisma.companyMembership.findFirst({
+      where: {
+        userId: actorUserId,
+        companyId,
+        isActive: true,
+      },
+    });
+
+    if (
+      !actorMembership ||
+      (!actorMembership.isOwner && !actorMembership.canManageRoles)
+    ) {
+      throw new ForbiddenException(
+        'Only company owners or users with role-management permission can manage members',
+      );
+    }
+
+    return actorMembership;
+  }
+
+  async listMembers(
+    companyId: string,
+    organizationId: string,
+    userId: string,
+  ) {
+    await this.ensureCompanyInOrganization(companyId, organizationId);
+
+    const membership = await this.prisma.companyMembership.findFirst({
+      where: {
+        userId,
+        companyId,
+        isActive: true,
+      },
+    });
+
+    if (!membership) {
+      throw new ForbiddenException('You do not have access to this company');
+    }
+
+    const members = await this.prisma.companyMembership.findMany({
+      where: {
+        companyId,
+        isActive: true,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            mustChangePassword: true,
+          },
+        },
+      },
+      orderBy: [
+        { isOwner: 'desc' },
+        { assignedAt: 'asc' },
+      ],
+    });
+
+    return members.map((member) => ({
+      id: member.id,
+      userId: member.userId,
+      email: member.user.email,
+      firstName: member.user.firstName,
+      lastName: member.user.lastName,
+      role: member.role,
+      isOwner: member.isOwner,
+      canManageRoles: member.canManageRoles,
+      isActive: member.isActive,
+      mustChangePassword: member.user.mustChangePassword,
+      assignedAt: member.assignedAt,
+    }));
+  }
+
+  async addMember(
+    companyId: string,
+    organizationId: string,
+    actorUserId: string,
+    dto: AddMemberDto,
+  ) {
+    await this.ensureCompanyInOrganization(companyId, organizationId);
+    await this.ensureRoleManager(companyId, actorUserId);
+
+    const firstName = dto.firstName.trim();
+    const lastName = dto.lastName.trim();
+    const email = dto.email.trim().toLowerCase();
+    const role = toCompanyRole(dto.role);
+
+    if (!firstName || !lastName) {
+      throw new BadRequestException('First name and last name are required');
+    }
+
+    if (!email || !email.includes('@')) {
+      throw new BadRequestException('A valid email address is required');
+    }
+
+    validateTemporaryPassword(dto.temporaryPassword);
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: {
+        email,
+      },
+      select: {
+        id: true,
+        organizationId: true,
+        isActive: true,
+      },
+    });
+
+    if (existingUser) {
+      if (existingUser.organizationId !== organizationId) {
+        throw new BadRequestException(
+          'This email already belongs to another PayrollCloud organization',
+        );
+      }
+
+      throw new BadRequestException(
+        'A PayrollCloud user already exists with this email. Use the member access workflow for existing users.',
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(dto.temporaryPassword, 12);
+    const isOwner = role === 'OWNER';
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email,
+          passwordHash,
+          firstName,
+          lastName,
+          organizationId,
+          role: isOwner ? 'ADMIN' : 'EMPLOYEE',
+          isActive: true,
+          mustChangePassword: true,
+          invitedByUserId: actorUserId,
+        },
+      });
+
+      const membership = await tx.companyMembership.create({
+        data: {
+          companyId,
+          userId: user.id,
+          role,
+          isOwner,
+          canManageRoles: isOwner,
+          isActive: true,
+          assignedByUserId: actorUserId,
+        },
+      });
+
+      return { user, membership };
+    });
+
+    return {
+      id: created.membership.id,
+      userId: created.user.id,
+      email: created.user.email,
+      firstName: created.user.firstName,
+      lastName: created.user.lastName,
+      role: created.membership.role,
+      isOwner: created.membership.isOwner,
+      canManageRoles: created.membership.canManageRoles,
+      isActive: created.membership.isActive,
+      mustChangePassword: created.user.mustChangePassword,
+      assignedAt: created.membership.assignedAt,
+      message:
+        'Sub-user created. Give the temporary password to the user securely. They must change it at first sign-in.',
+    };
+  }
+
+  async updateMember(
+    companyId: string,
+    organizationId: string,
+    actorUserId: string,
+    membershipId: string,
+    dto: UpdateMemberDto,
+  ) {
+    await this.ensureCompanyInOrganization(companyId, organizationId);
+
+    const actorMembership = await this.ensureRoleManager(companyId, actorUserId);
+
+    const membership = await this.prisma.companyMembership.findFirst({
+      where: {
+        id: membershipId,
+        companyId,
+      },
+    });
+
+    if (!membership) {
+      throw new NotFoundException('Membership not found');
+    }
+
+    if (membership.userId === actorUserId && dto.isActive === false) {
+      throw new BadRequestException('You cannot revoke your own access');
+    }
+
+    if (membership.isOwner && !actorMembership.isOwner) {
+      throw new ForbiddenException(
+        'Only an owner can change or revoke another owner',
+      );
+    }
+
+    const data: {
+      role?: CompanyRole;
+      isOwner?: boolean;
+      canManageRoles?: boolean;
+      isActive?: boolean;
+    } = {};
+
+    if (dto.role !== undefined) {
+      const role = toCompanyRole(dto.role);
+      data.role = role;
+      data.isOwner = role === 'OWNER';
+      data.canManageRoles = role === 'OWNER';
+    }
+
+    if (dto.isActive !== undefined) {
+      data.isActive = dto.isActive;
+    }
+
+    const updated = await this.prisma.companyMembership.update({
+      where: {
+        id: membershipId,
+      },
+      data,
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            mustChangePassword: true,
+          },
+        },
+      },
+    });
+
+    return {
+      id: updated.id,
+      userId: updated.userId,
+      email: updated.user.email,
+      firstName: updated.user.firstName,
+      lastName: updated.user.lastName,
+      role: updated.role,
+      isOwner: updated.isOwner,
+      canManageRoles: updated.canManageRoles,
+      isActive: updated.isActive,
+      mustChangePassword: updated.user.mustChangePassword,
+      assignedAt: updated.assignedAt,
+    };
+  }
+}

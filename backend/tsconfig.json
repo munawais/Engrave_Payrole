@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2021",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "incremental": false,
+    "skipLibCheck": true,
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "strictBindCallApply": false,
+    "forceConsistentCasingInFileNames": true,
+    "noFallthroughCasesInSwitch": false,
+    "rootDir": "./src",
+    "esModuleInterop": true
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/**/*backup*.ts",
+    "src/**/backup*.ts",
+    "src/**/* - Copy.ts",
+    "src/**/payroll-service-ruleset-response-fixed.ts",
+    "src/**/roe-service-clean-replacement.ts",
+    "src/**/roe.serviceb4servicecode.ts"
+  ],
+  "include": [
+    "src/**/*.ts"
+  ]
+}

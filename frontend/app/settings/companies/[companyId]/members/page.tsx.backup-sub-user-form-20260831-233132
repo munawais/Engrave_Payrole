@@ -1,0 +1,339 @@
+'use client';
+
+import { useParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+
+const API = 'http://localhost:3001/api';
+
+type Member = {
+  id: string;
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+  isOwner: boolean;
+  canManageRoles: boolean;
+  isActive: boolean;
+  assignedAt: string;
+};
+
+type Company = {
+  id: string;
+  name: string;
+};
+
+export default function CompanyMembersPage() {
+  const params = useParams();
+  const companyId = params.companyId as string;
+
+  const [members, setMembers] = useState<Member[]>([]);
+  const [companies, setCompanies] = useState<unknown>([]);
+  const [message, setMessage] = useState<string>('');
+  const [error, setError] = useState<string>('');
+
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const [newRole, setNewRole] = useState('PAYROLL_CLERK');
+  const [saving, setSaving] = useState(false);
+
+  const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+  const authHeaders = token ? { Authorization: 'Bearer ' + token } : {};
+
+  useEffect(() => {
+    if (!token) {
+      window.location.href = '/';
+      return;
+    }
+
+    fetch(API + '/companies', { headers: authHeaders })
+      .then(async (res) => {
+        const data = await res.json();
+        console.log('companies response status:', res.status, 'data:', data);
+        if (res.ok && Array.isArray(data)) {
+          setCompanies(data);
+        } else {
+          console.error('Unexpected companies response:', data);
+          setCompanies([]);
+          setError('Unable to load companies (see console).');
+        }
+      })
+      .catch((err) => {
+        console.error('companies fetch error:', err);
+        setCompanies([]);
+        setError('Unable to load companies (see console).');
+      });
+  }, [token]);
+
+  useEffect(() => {
+    if (!companyId) return;
+    loadMembers(companyId);
+  }, [companyId]);
+
+  async function loadMembers(cid: string) {
+    setError('');
+    setMessage('');
+    try {
+      const res = await fetch(API + '/companies/' + cid + '/members', { headers: authHeaders });
+      const data = await res.json();
+      console.log('members response status:', res.status, 'data:', data);
+      if (!res.ok) {
+        throw new Error((data as any)?.message || 'Unable to load members');
+      }
+      setMembers(data as Member[]);
+    } catch (e: any) {
+      console.error('loadMembers error:', e);
+      setError(e.message || 'Unable to load members');
+    }
+  }
+
+  async function addMember(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newEmail || !newRole) {
+      setError('Email and role are required');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      const res = await fetch(API + '/companies/' + companyId + '/members', {
+        method: 'POST',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: newEmail, role: newRole }),
+      });
+      const data = await res.json();
+      console.log('addMember response status:', res.status, 'data:', data);
+      if (!res.ok) {
+        throw new Error((data as any)?.message || 'Unable to add member');
+      }
+      setMessage('Member added successfully');
+      setNewEmail('');
+      setNewRole('PAYROLL_CLERK');
+      setShowAddForm(false);
+      await loadMembers(companyId);
+    } catch (e: any) {
+      console.error('addMember error:', e);
+      setError(e.message || 'Unable to add member');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updateRole(memberId: string, role: string) {
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      const res = await fetch(API + '/companies/' + companyId + '/members/' + memberId, {
+        method: 'PATCH',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      });
+      const data = await res.json();
+      console.log('updateRole response status:', res.status, 'data:', data);
+      if (!res.ok) {
+        throw new Error((data as any)?.message || 'Unable to update role');
+      }
+      setMessage('Role updated');
+      await loadMembers(companyId);
+    } catch (e: any) {
+      console.error('updateRole error:', e);
+      setError(e.message || 'Unable to update role');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function revokeAccess(memberId: string) {
+    if (!window.confirm('Revoke this member access to the company?')) return;
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      const res = await fetch(API + '/companies/' + companyId + '/members/' + memberId, {
+        method: 'PATCH',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: false }),
+      });
+      const data = await res.json();
+      console.log('revokeAccess response status:', res.status, 'data:', data);
+      if (!res.ok) {
+        throw new Error((data as any)?.message || 'Unable to revoke access');
+      }
+      setMessage('Access revoked');
+      await loadMembers(companyId);
+    } catch (e: any) {
+      console.error('revokeAccess error:', e);
+      setError(e.message || 'Unable to revoke access');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const companiesArray = Array.isArray(companies) ? companies : [];
+  const currentCompany = useMemo(
+    () => companiesArray.find((c: Company) => c.id === companyId),
+    [companiesArray, companyId]
+  );
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-900">
+      <header className="sticky top-0 z-10 border-b bg-white px-6 py-4 shadow-sm">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-blue-700">PayrollCloud</h1>
+            <p className="text-sm text-slate-500">Company members</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="text-sm text-slate-600">
+              Company
+              <select
+                value={companyId}
+                onChange={(e) => {
+                  window.location.href = '/settings/companies/' + e.target.value + '/members';
+                }}
+                className="ml-2 rounded-lg border px-3 py-2 text-slate-900"
+              >
+                <option value="">Select company</option>
+                {companiesArray.map((c: Company) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              onClick={() => {
+                localStorage.removeItem('accessToken');
+                sessionStorage.clear();
+                window.location.href = '/';
+              }}
+              className="rounded-lg border px-4 py-2 text-sm"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-7xl p-6">
+        <h2 className="text-3xl font-bold">Members</h2>
+        <p className="mt-2 text-slate-500">
+          Manage who has access to {currentCompany?.name ?? 'this company'} and their roles.
+        </p>
+
+        {message && (
+          <p className="mt-5 rounded-lg bg-green-50 p-3 text-green-700">{message}</p>
+        )}
+        {error && (
+          <p className="mt-5 rounded-lg bg-red-50 p-3 text-red-700">{error}</p>
+        )}
+
+        <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
+          <div className="flex items-center justify-between gap-4">
+            <h3 className="text-xl font-bold">Current members</h3>
+            <button
+              type="button"
+              onClick={() => setShowAddForm(!showAddForm)}
+              className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white"
+            >
+              {showAddForm ? 'Close' : 'Add member'}
+            </button>
+          </div>
+
+          {showAddForm && (
+            <form onSubmit={addMember} className="mt-6 grid gap-4 rounded-lg bg-blue-50 p-5 md:grid-cols-3">
+              <input
+                type="email"
+                required
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="Email address"
+                className="rounded border p-3"
+              />
+              <select
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value)}
+                className="rounded border p-3"
+              >
+                <option value="OWNER">Owner</option>
+                <option value="PAYROLL_SUPERVISOR">Payroll Supervisor</option>
+                <option value="ACCOUNTS_MANAGER">Accounts Manager</option>
+                <option value="PAYROLL_CLERK">Payroll Clerk</option>
+                <option value="ACCOUNTANT">Accountant</option>
+                <option value="HR_MANAGER">HR Manager</option>
+                <option value="EMPLOYEE_SELF_SERVICE">Employee (Self Service)</option>
+                <option value="AUDITOR">Auditor</option>
+              </select>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white disabled:bg-slate-400"
+              >
+                {saving ? 'Adding...' : 'Add member'}
+              </button>
+            </form>
+          )}
+
+          {members.length === 0 ? (
+            <p className="mt-6 text-slate-500">No members found for this company.</p>
+          ) : (
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full min-w-[1000px] text-left text-sm">
+                <thead>
+                  <tr className="border-b text-slate-500">
+                    <th className="px-3 py-3">Name</th>
+                    <th className="px-3 py-3">Email</th>
+                    <th className="px-3 py-3">Role</th>
+                    <th className="px-3 py-3">Owner</th>
+                    <th className="px-3 py-3">Can manage roles</th>
+                    <th className="px-3 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.map((m) => (
+                    <tr key={m.id} className="border-b">
+                      <td className="px-3 py-4 font-medium">
+                        {m.firstName} {m.lastName}
+                      </td>
+                      <td className="px-3 py-4">{m.email}</td>
+                      <td className="px-3 py-4">
+                        <select
+                          value={m.role}
+                          onChange={(e) => updateRole(m.id, e.target.value)}
+                          disabled={saving || m.isOwner}
+                          className="rounded border p-2 disabled:bg-slate-200"
+                        >
+                          <option value="OWNER">Owner</option>
+                          <option value="PAYROLL_SUPERVISOR">Payroll Supervisor</option>
+                          <option value="ACCOUNTS_MANAGER">Accounts Manager</option>
+                          <option value="PAYROLL_CLERK">Payroll Clerk</option>
+                          <option value="ACCOUNTANT">Accountant</option>
+                          <option value="HR_MANAGER">HR Manager</option>
+                          <option value="EMPLOYEE_SELF_SERVICE">Employee (Self Service)</option>
+                          <option value="AUDITOR">Auditor</option>
+                        </select>
+                      </td>
+                      <td className="px-3 py-4">{m.isOwner ? 'Yes' : 'No'}</td>
+                      <td className="px-3 py-4">{m.canManageRoles ? 'Yes' : 'No'}</td>
+                      <td className="px-3 py-4">
+                        <button
+                          type="button"
+                          onClick={() => revokeAccess(m.id)}
+                          disabled={saving}
+                          className="rounded border border-red-300 px-3 py-1 text-red-700 disabled:opacity-50"
+                        >
+                          Revoke access
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

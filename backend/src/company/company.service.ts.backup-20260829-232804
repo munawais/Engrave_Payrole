@@ -1,0 +1,55 @@
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import { CreateCompanyDto, UpdateCompanyDto } from './dto/company.dto';
+
+const prisma = new PrismaClient();
+
+@Injectable()
+export class CompanyService {
+  async create(organizationId: string, dto: CreateCompanyDto) {
+    return prisma.company.create({
+      data: {
+        ...dto,
+        organizationId,
+      },
+    });
+  }
+
+  async findAll(organizationId: string) {
+    return prisma.company.findMany({
+      where: { organizationId, isActive: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async findOne(organizationId: string, id: string) {
+    const company = await prisma.company.findUnique({ where: { id } });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+    if (company.organizationId !== organizationId) {
+      throw new ForbiddenException('You do not have access to this company');
+    }
+
+    return company;
+  }
+
+  async update(organizationId: string, id: string, dto: UpdateCompanyDto) {
+    await this.findOne(organizationId, id);
+
+    return prisma.company.update({
+      where: { id },
+      data: dto,
+    });
+  }
+
+  async remove(organizationId: string, id: string) {
+    await this.findOne(organizationId, id);
+
+    return prisma.company.update({
+      where: { id },
+      data: { isActive: false },
+    });
+  }
+}

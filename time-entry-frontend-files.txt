@@ -1,0 +1,1929 @@
+PAYROLL TIME-ENTRY FRONTEND FILES
+
+============================================================
+FILE: C:\payroll-saas\frontend\src\app\page.tsx
+============================================================
+"use client";
+
+import { FormEvent, useState } from "react";
+
+const API_URL = "http://localhost:3001/api";
+
+export default function LoginPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          Array.isArray(data.message)
+            ? data.message.join(", ")
+            : data.message || "Invalid email or password.",
+        );
+      }
+
+      localStorage.setItem("accessToken", data.accessToken);
+      localStorage.setItem("payrollUser", JSON.stringify(data.user));
+
+      window.location.href = "/dashboard";
+    } catch (loginError) {
+      setError(
+        loginError instanceof Error
+          ? loginError.message
+          : "Unable to connect to the payroll server.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-white">
+      <div className="grid min-h-screen lg:grid-cols-2">
+        <section className="hidden flex-col justify-between bg-blue-700 p-12 lg:flex">
+          <div>
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-xl font-bold text-blue-700">
+                P
+              </div>
+              <span className="text-2xl font-semibold">PayrollCloud</span>
+            </div>
+
+            <h1 className="mt-16 max-w-lg text-5xl font-bold leading-tight">
+              Canadian payroll made simple.
+            </h1>
+
+            <p className="mt-6 max-w-md text-lg leading-8 text-blue-100">
+              Manage companies, employees, pay runs, remittances, T4s, and
+              ROEs from one secure workspace.
+            </p>
+          </div>
+
+          <p className="text-sm text-blue-200">
+            Secure payroll management for Canadian businesses
+          </p>
+        </section>
+
+        <section className="flex items-center justify-center bg-slate-100 px-6 py-12 text-slate-900">
+          <div className="w-full max-w-md">
+            <div className="rounded-2xl bg-white p-8 shadow-xl">
+              <h2 className="text-3xl font-bold">Welcome back</h2>
+              <p className="mt-2 text-slate-500">
+                Sign in to manage your payroll.
+              </p>
+
+              {error && (
+                <div className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {error}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+                <div>
+                  <label
+                    htmlFor="email"
+                    className="mb-2 block text-sm font-medium"
+                  >
+                    Email address
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="you@company.com"
+                    className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="password"
+                    className="mb-2 block text-sm font-medium"
+                  >
+                    Password
+                  </label>
+                  <input
+                    id="password"
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Enter your password"
+                    className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white hover:bg-blue-800 disabled:bg-blue-400"
+                >
+                  {loading ? "Signing in..." : "Sign in"}
+                </button>
+              </form>
+
+              <p className="mt-6 text-center text-sm text-slate-500">
+                PayrollCloud local development
+              </p>
+            </div>
+
+            <p className="mt-6 text-center text-xs text-slate-500">
+              © 2026 PayrollCloud
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+============================================================
+FILE: C:\payroll-saas\frontend\src\app\dashboard\page.tsx
+============================================================
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import TimeEntryPanel from "./time-entry-panel";
+
+const API = "http://localhost:3001/api";
+
+type Company = {
+  id: string;
+  name: string;
+  province?: string;
+};
+
+type Employee = {
+  id: string;
+  employeeNumber: string;
+  sin?: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+  province: string;
+  hireDate?: string;
+  payType: string;
+  payFrequency: string;
+  salaryRate?: number;
+  hourlyRate?: number;
+  commissionRate?: number;
+  vacationPercent?: number;
+};
+
+type PayRun = {
+  id: string;
+  name: string;
+  payPeriodStart: string;
+  payPeriodEnd: string;
+  payDate: string;
+  frequency: string;
+  status?: string;
+  totalGross?: number | string;
+  totalDeductions?: number | string;
+  totalNet?: number | string;
+};
+
+function isValidSin(value: string) {
+  if (!/^\d{9}$/.test(value)) return false;
+
+  let total = 0;
+
+  for (let index = 0; index < value.length; index++) {
+    let digit = Number(value[index]);
+
+    if (index % 2 === 1) {
+      digit *= 2;
+
+      if (digit > 9) {
+        digit -= 9;
+      }
+    }
+
+    total += digit;
+  }
+
+  return total % 10 === 0;
+}
+
+function dateInputValue(value?: string) {
+  if (!value) return "";
+  return value.slice(0, 10);
+}
+
+function money(value?: number | string) {
+  const amount = Number(value || 0);
+
+  return amount.toLocaleString("en-CA", {
+    style: "currency",
+    currency: "CAD",
+  });
+}
+
+function updatePayFields(select: HTMLSelectElement) {
+  const form = select.form;
+
+  if (!form) return;
+
+  const salaryRate = form.elements.namedItem(
+    "salaryRate",
+  ) as HTMLInputElement | null;
+
+  const hourlyRate = form.elements.namedItem(
+    "hourlyRate",
+  ) as HTMLInputElement | null;
+
+  const commissionRate = form.elements.namedItem(
+    "commissionRate",
+  ) as HTMLInputElement | null;
+
+  if (!salaryRate || !hourlyRate || !commissionRate) return;
+
+  salaryRate.value = "";
+  hourlyRate.value = "";
+  commissionRate.value = "";
+
+  salaryRate.disabled =
+    select.value !== "SALARY" && select.value !== "MIXED";
+
+  hourlyRate.disabled =
+    select.value !== "HOURLY" && select.value !== "MIXED";
+
+  commissionRate.disabled =
+    select.value !== "COMMISSION" && select.value !== "MIXED";
+}
+
+export default function DashboardPage() {
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [payRuns, setPayRuns] = useState<PayRun[]>([]);
+
+  const [companyId, setCompanyId] = useState("");
+
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const [showCompanyForm, setShowCompanyForm] = useState(false);
+  const [showEmployeeForm, setShowEmployeeForm] = useState(false);
+  const [showPayRunForm, setShowPayRunForm] = useState(false);
+
+  const [editingEmployee, setEditingEmployee] =
+    useState<Employee | null>(null);
+
+  const [selectedEmployeeIds, setSelectedEmployeeIds] =
+    useState<string[]>([]);
+
+  const [payPeriodEnd, setPayPeriodEnd] = useState("");
+
+  const [savingCompany, setSavingCompany] = useState(false);
+  const [savingEmployee, setSavingEmployee] = useState(false);
+  const [savingPayRun, setSavingPayRun] = useState(false);
+  const [calculatingPayRunId, setCalculatingPayRunId] = useState<
+    string | null
+  >(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem("accessToken");
+
+    if (!token) {
+      window.location.href = "/";
+      return;
+    }
+
+    fetch(`${API}/companies`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
+
+        setCompanies(list);
+
+        if (list.length > 0) {
+          setCompanyId(list[0].id);
+        }
+      })
+      .catch(() => {
+        setError("Unable to load companies.");
+      });
+  }, []);
+
+  useEffect(() => {
+    const token = localStorage.getItem("accessToken");
+
+    if (!token || !companyId) {
+      setEmployees([]);
+      setPayRuns([]);
+      return;
+    }
+
+    const headers = {
+      Authorization: `Bearer ${token}`,
+    };
+
+    fetch(`${API}/employees?companyId=${companyId}`, {
+      headers,
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        setEmployees(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        setError("Unable to load employees.");
+      });
+
+    fetch(`${API}/pay-runs?companyId=${companyId}`, {
+      headers,
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        setPayRuns(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        setError("Unable to load pay runs.");
+      });
+  }, [companyId]);
+
+  async function createCompany(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const token = localStorage.getItem("accessToken");
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+
+    const body = {
+      name: form.get("companyName"),
+      legalName: form.get("legalName") || undefined,
+      craPayrollAccount: form.get("craPayrollAccount") || undefined,
+      province: form.get("companyProvince"),
+      address: form.get("address") || undefined,
+      city: form.get("city") || undefined,
+      postalCode: form.get("postalCode") || undefined,
+      phone: form.get("phone") || undefined,
+      email: form.get("companyEmail") || undefined,
+    };
+
+    setSavingCompany(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API}/companies`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          Array.isArray(data.message)
+            ? data.message.join(", ")
+            : data.message || "Unable to create company.",
+        );
+      }
+
+      setCompanies((current) => [data, ...current]);
+      setCompanyId(data.id);
+      setShowCompanyForm(false);
+      setMessage("Company created successfully.");
+      formElement.reset();
+    } catch (companyError) {
+      setError(
+        companyError instanceof Error
+          ? companyError.message
+          : "Unable to create company.",
+      );
+    } finally {
+      setSavingCompany(false);
+    }
+  }
+
+  async function saveEmployee(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const token = localStorage.getItem("accessToken");
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const isEditing = Boolean(editingEmployee);
+
+    const body = {
+      ...(isEditing ? {} : { companyId }),
+      employeeNumber: form.get("employeeNumber"),
+      sin: form.get("sin"),
+      firstName: form.get("firstName"),
+      lastName: form.get("lastName"),
+      email: form.get("email") || undefined,
+      province: form.get("province"),
+      hireDate: form.get("hireDate"),
+      payType: form.get("payType"),
+      payFrequency: form.get("payFrequency"),
+      salaryRate: Number(form.get("salaryRate") || 0),
+      hourlyRate: Number(form.get("hourlyRate") || 0),
+      commissionRate: Number(form.get("commissionRate") || 0),
+      vacationPercent: Number(form.get("vacationPercent") || 4),
+    };
+
+    setSavingEmployee(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(
+        isEditing
+          ? `${API}/employees/${editingEmployee?.id}`
+          : `${API}/employees`,
+        {
+          method: isEditing ? "PATCH" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(body),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          Array.isArray(data.message)
+            ? data.message.join(", ")
+            : data.message ||
+                (isEditing
+                  ? "Unable to update employee."
+                  : "Unable to create employee."),
+        );
+      }
+
+      if (isEditing) {
+        setEmployees((current) =>
+          current.map((employee) =>
+            employee.id === data.id ? data : employee,
+          ),
+        );
+
+        setMessage("Employee updated successfully.");
+      } else {
+        setEmployees((current) => [data, ...current]);
+        setMessage("Employee created successfully.");
+      }
+
+      setEditingEmployee(null);
+      setShowEmployeeForm(false);
+      formElement.reset();
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : isEditing
+            ? "Unable to update employee."
+            : "Unable to create employee.",
+      );
+    } finally {
+      setSavingEmployee(false);
+    }
+  }
+
+  async function deleteEmployee(employee: Employee) {
+    const confirmed = window.confirm(
+      `Delete ${employee.firstName} ${employee.lastName}? This cannot be undone.`,
+    );
+
+    if (!confirmed) return;
+
+    const token = localStorage.getItem("accessToken");
+
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API}/employees/${employee.id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(data?.message || "Unable to delete employee.");
+      }
+
+      setEmployees((current) =>
+        current.filter((item) => item.id !== employee.id),
+      );
+
+      setMessage("Employee deleted successfully.");
+    } catch (deleteError) {
+      setError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Unable to delete employee.",
+      );
+    }
+  }
+
+  async function startEditingEmployee(employee: Employee) {
+    const token = localStorage.getItem("accessToken");
+
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API}/employees/${employee.id}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data?.message || "Unable to load employee.");
+      }
+
+      setEditingEmployee(data);
+      setShowEmployeeForm(true);
+    } catch (editError) {
+      setError(
+        editError instanceof Error
+          ? editError.message
+          : "Unable to load employee.",
+      );
+    }
+  }
+
+  function isEmployeeUnavailable(employee: Employee) {
+    if (!payPeriodEnd || !employee.hireDate) {
+      return false;
+    }
+
+    return dateInputValue(employee.hireDate) > payPeriodEnd;
+  }
+
+  function toggleEmployee(employee: Employee) {
+    if (isEmployeeUnavailable(employee)) {
+      return;
+    }
+
+    setSelectedEmployeeIds((current) =>
+      current.includes(employee.id)
+        ? current.filter((id) => id !== employee.id)
+        : [...current, employee.id],
+    );
+  }
+
+  async function createPayRun(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const token = localStorage.getItem("accessToken");
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+
+    const body = {
+      companyId,
+      name: form.get("payRunName"),
+      payPeriodStart: form.get("payPeriodStart"),
+      payPeriodEnd: form.get("payPeriodEnd"),
+      payDate: form.get("payDate"),
+      frequency: form.get("payRunFrequency"),
+      employeeIds: selectedEmployeeIds,
+    };
+
+    setSavingPayRun(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API}/pay-runs`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          Array.isArray(data.message)
+            ? data.message.join(", ")
+            : data.message || "Unable to create pay run.",
+        );
+      }
+
+      setPayRuns((current) => [data, ...current]);
+      setShowPayRunForm(false);
+      setSelectedEmployeeIds([]);
+      setPayPeriodEnd("");
+      setMessage("Pay run created. Click Calculate to process it.");
+      formElement.reset();
+    } catch (payRunError) {
+      setError(
+        payRunError instanceof Error
+          ? payRunError.message
+          : "Unable to create pay run.",
+      );
+    } finally {
+      setSavingPayRun(false);
+    }
+  }
+
+  async function calculatePayRun(payRun: PayRun) {
+    const token = localStorage.getItem("accessToken");
+
+    setCalculatingPayRunId(payRun.id);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(
+        `${API}/pay-runs/${payRun.id}/calculate`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          Array.isArray(data.message)
+            ? data.message.join(", ")
+            : data.message || "Unable to calculate pay run.",
+        );
+      }
+
+      setPayRuns((current) =>
+        current.map((item) => (item.id === data.id ? data : item)),
+      );
+
+      setMessage("Pay run calculated successfully.");
+    } catch (calculateError) {
+      setError(
+        calculateError instanceof Error
+          ? calculateError.message
+          : "Unable to calculate pay run.",
+      );
+    } finally {
+      setCalculatingPayRunId(null);
+    }
+  }
+
+  function openNewEmployeeForm() {
+    setEditingEmployee(null);
+    setError("");
+    setMessage("");
+    setShowEmployeeForm(true);
+  }
+
+  function closeEmployeeForm() {
+    setEditingEmployee(null);
+    setShowEmployeeForm(false);
+  }
+
+  function openPayRunForm() {
+    setSelectedEmployeeIds([]);
+    setPayPeriodEnd("");
+    setError("");
+    setMessage("");
+    setShowPayRunForm(true);
+  }
+
+  function closePayRunForm() {
+    setSelectedEmployeeIds([]);
+    setPayPeriodEnd("");
+    setShowPayRunForm(false);
+  }
+
+  function logout() {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("payrollUser");
+    window.location.href = "/";
+  }
+
+  const formEmployee = editingEmployee;
+  const formPayType = formEmployee?.payType || "SALARY";
+
+  return (
+    <main className="min-h-screen bg-slate-100 text-slate-900">
+      <header className="bg-white px-6 py-4 shadow-sm">
+        <div className="mx-auto flex max-w-6xl items-center justify-between">
+          <h1 className="text-2xl font-bold text-blue-700">PayrollCloud</h1>
+
+          <button
+            onClick={logout}
+            className="rounded-lg border px-4 py-2 text-sm hover:bg-slate-50"
+          >
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-6xl p-6">
+        <h2 className="text-3xl font-bold">Dashboard</h2>
+
+        <p className="mt-2 text-slate-500">
+          Manage your companies, employees, and pay runs.
+        </p>
+
+        {message && (
+          <p className="mt-5 rounded-lg bg-green-50 p-3 text-green-700">
+            {message}
+          </p>
+        )}
+
+        {error && (
+          <p className="mt-5 rounded-lg bg-red-50 p-3 text-red-700">
+            {error}
+          </p>
+        )}
+
+        <div className="mt-8 grid gap-5 md:grid-cols-3">
+          <div className="rounded-xl bg-white p-5 shadow-sm">
+            <p className="text-sm text-slate-500">Companies</p>
+            <p className="mt-2 text-3xl font-bold">{companies.length}</p>
+          </div>
+
+          <div className="rounded-xl bg-white p-5 shadow-sm">
+            <p className="text-sm text-slate-500">Employees</p>
+            <p className="mt-2 text-3xl font-bold">{employees.length}</p>
+          </div>
+
+          <div className="rounded-xl bg-white p-5 shadow-sm">
+            <p className="text-sm text-slate-500">Pay runs</p>
+            <p className="mt-2 text-3xl font-bold">{payRuns.length}</p>
+          </div>
+        </div>
+
+        <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="text-xl font-bold">Companies</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                Create a company before adding employees.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowCompanyForm(!showCompanyForm)}
+              className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white"
+            >
+              {showCompanyForm ? "Close" : "Add company"}
+            </button>
+          </div>
+
+          {showCompanyForm && (
+            <form
+              onSubmit={createCompany}
+              className="mt-6 grid gap-4 rounded-lg bg-blue-50 p-5 md:grid-cols-2"
+            >
+              <input
+                name="companyName"
+                required
+                placeholder="Company name *"
+                className="rounded border p-3"
+              />
+
+              <select
+                name="companyProvince"
+                required
+                defaultValue=""
+                className="rounded border p-3"
+              >
+                <option value="">Select province *</option>
+                <option value="NB">New Brunswick</option>
+                <option value="NL">Newfoundland and Labrador</option>
+                <option value="NS">Nova Scotia</option>
+                <option value="PE">Prince Edward Island</option>
+                <option value="ON">Ontario</option>
+                <option value="QC">Quebec</option>
+                <option value="AB">Alberta</option>
+                <option value="BC">British Columbia</option>
+                <option value="MB">Manitoba</option>
+                <option value="SK">Saskatchewan</option>
+                <option value="YT">Yukon</option>
+                <option value="NT">Northwest Territories</option>
+                <option value="NU">Nunavut</option>
+              </select>
+
+              <input
+                name="legalName"
+                placeholder="Legal name"
+                className="rounded border p-3"
+              />
+
+              <input
+                name="craPayrollAccount"
+                placeholder="CRA payroll account"
+                className="rounded border p-3"
+              />
+
+              <input
+                name="address"
+                placeholder="Address"
+                className="rounded border p-3"
+              />
+
+              <input
+                name="city"
+                placeholder="City"
+                className="rounded border p-3"
+              />
+
+              <input
+                name="postalCode"
+                placeholder="Postal code"
+                className="rounded border p-3"
+              />
+
+              <input
+                name="phone"
+                placeholder="Phone"
+                className="rounded border p-3"
+              />
+
+              <input
+                name="companyEmail"
+                type="email"
+                placeholder="Company email"
+                className="rounded border p-3"
+              />
+
+              <div className="flex gap-3 md:col-span-2">
+                <button
+                  type="submit"
+                  disabled={savingCompany}
+                  className="rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white disabled:bg-slate-400"
+                >
+                  {savingCompany ? "Saving..." : "Save company"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCompanyForm(false)}
+                  className="rounded-lg border bg-white px-5 py-3 font-semibold"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {companies.length > 0 && (
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b text-slate-500">
+                    <th className="px-3 py-3">Company</th>
+                    <th className="px-3 py-3">Province</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {companies.map((company) => (
+                    <tr key={company.id} className="border-b">
+                      <td className="px-3 py-4 font-medium">
+                        {company.name}
+                      </td>
+
+                      <td className="px-3 py-4">
+                        {company.province || "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h3 className="text-xl font-bold">Employees</h3>
+
+            <div className="flex gap-3">
+              <select
+                value={companyId}
+                onChange={(event) => setCompanyId(event.target.value)}
+                className="rounded-lg border px-3 py-2"
+              >
+                <option value="">Select company</option>
+
+                {companies.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.name}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                onClick={openNewEmployeeForm}
+                disabled={!companyId}
+                className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:bg-slate-400"
+              >
+                Add employee
+              </button>
+            </div>
+          </div>
+
+          {showEmployeeForm && (
+            <form
+              key={editingEmployee?.id || "new"}
+              onSubmit={saveEmployee}
+              className="mt-6 grid gap-4 rounded-lg bg-blue-50 p-5 md:grid-cols-2"
+            >
+              <h4 className="text-lg font-semibold md:col-span-2">
+                {editingEmployee ? "Edit employee" : "Add employee"}
+              </h4>
+
+              <input
+                name="employeeNumber"
+                required
+                defaultValue={formEmployee?.employeeNumber || ""}
+                placeholder="Employee number *"
+                className="rounded border p-3"
+              />
+
+              <div className="flex flex-col gap-2">
+                <input
+                  name="sin"
+                  required
+                  defaultValue={formEmployee?.sin || ""}
+                  placeholder="SIN *"
+                  className="rounded border p-3"
+                  inputMode="numeric"
+                  maxLength={9}
+                  pattern="[0-9]{9}"
+                  title="SIN must contain exactly 9 digits and pass SIN validation."
+                  onChange={(event) => {
+                    const input = event.currentTarget;
+
+                    input.value = input.value
+                      .replace(/\D/g, "")
+                      .slice(0, 9);
+
+                    if (input.value.length > 0 && input.value.length < 9) {
+                      input.setCustomValidity(
+                        "SIN must contain exactly 9 digits.",
+                      );
+                    } else if (
+                      input.value.length === 9 &&
+                      !isValidSin(input.value)
+                    ) {
+                      input.setCustomValidity(
+                        "This SIN has an invalid check digit.",
+                      );
+                    } else {
+                      input.setCustomValidity("");
+                    }
+                  }}
+                  onInvalid={(event) => {
+                    const input = event.currentTarget;
+
+                    if (!input.value) {
+                      input.setCustomValidity("SIN is required.");
+                    } else if (!/^\d{9}$/.test(input.value)) {
+                      input.setCustomValidity(
+                        "SIN must contain exactly 9 digits.",
+                      );
+                    } else if (!isValidSin(input.value)) {
+                      input.setCustomValidity(
+                        "This SIN has an invalid check digit.",
+                      );
+                    }
+                  }}
+                />
+
+                <p className="text-sm text-slate-600">
+                  Enter exactly 9 digits. Example: 046454286.
+                </p>
+              </div>
+
+              <input
+                name="firstName"
+                required
+                defaultValue={formEmployee?.firstName || ""}
+                placeholder="First name *"
+                className="rounded border p-3"
+              />
+
+              <input
+                name="lastName"
+                required
+                defaultValue={formEmployee?.lastName || ""}
+                placeholder="Last name *"
+                className="rounded border p-3"
+              />
+
+              <input
+                name="email"
+                type="email"
+                defaultValue={formEmployee?.email || ""}
+                placeholder="Email"
+                className="rounded border p-3"
+              />
+
+              <input
+                name="hireDate"
+                type="date"
+                required
+                defaultValue={dateInputValue(formEmployee?.hireDate)}
+                className="rounded border p-3"
+              />
+
+              <select
+                name="province"
+                required
+                defaultValue={formEmployee?.province || ""}
+                className="rounded border p-3"
+              >
+                <option value="">Select province</option>
+                <option value="NB">New Brunswick</option>
+                <option value="NL">Newfoundland and Labrador</option>
+                <option value="NS">Nova Scotia</option>
+                <option value="PE">Prince Edward Island</option>
+                <option value="ON">Ontario</option>
+                <option value="QC">Quebec</option>
+                <option value="AB">Alberta</option>
+                <option value="BC">British Columbia</option>
+                <option value="MB">Manitoba</option>
+                <option value="SK">Saskatchewan</option>
+                <option value="YT">Yukon</option>
+                <option value="NT">Northwest Territories</option>
+                <option value="NU">Nunavut</option>
+              </select>
+
+              <select
+                name="payType"
+                required
+                defaultValue={formPayType}
+                className="rounded border p-3"
+                onChange={(event) => updatePayFields(event.currentTarget)}
+              >
+                <option value="SALARY">Salary</option>
+                <option value="HOURLY">Hourly</option>
+                <option value="COMMISSION">Commission</option>
+                <option value="MIXED">Mixed</option>
+              </select>
+
+              <select
+                name="payFrequency"
+                required
+                defaultValue={formEmployee?.payFrequency || "BI_WEEKLY"}
+                className="rounded border p-3"
+              >
+                <option value="DAILY">Daily</option>
+                <option value="WEEKLY">Weekly</option>
+                <option value="BI_WEEKLY">Bi-weekly</option>
+                <option value="SEMI_MONTHLY">Semi-monthly</option>
+                <option value="MONTHLY">Monthly</option>
+              </select>
+
+              <input
+                name="salaryRate"
+                type="number"
+                step="0.01"
+                min="0"
+                defaultValue={formEmployee?.salaryRate ?? ""}
+                placeholder="Salary rate"
+                className="rounded border p-3"
+                disabled={
+                  formPayType !== "SALARY" && formPayType !== "MIXED"
+                }
+              />
+
+              <input
+                name="hourlyRate"
+                type="number"
+                step="0.01"
+                min="0"
+                defaultValue={formEmployee?.hourlyRate ?? ""}
+                placeholder="Hourly rate"
+                className="rounded border p-3"
+                disabled={
+                  formPayType !== "HOURLY" && formPayType !== "MIXED"
+                }
+              />
+
+              <input
+                name="commissionRate"
+                type="number"
+                step="0.01"
+                min="0"
+                defaultValue={formEmployee?.commissionRate ?? ""}
+                placeholder="Commission rate"
+                className="rounded border p-3"
+                disabled={
+                  formPayType !== "COMMISSION" && formPayType !== "MIXED"
+                }
+              />
+
+              <input
+                name="vacationPercent"
+                type="number"
+                step="0.01"
+                min="0"
+                defaultValue={formEmployee?.vacationPercent ?? 4}
+                placeholder="Vacation percent"
+                className="rounded border p-3"
+              />
+
+              <div className="flex gap-3 md:col-span-2">
+                <button
+                  type="submit"
+                  disabled={savingEmployee}
+                  className="rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white disabled:bg-slate-400"
+                >
+                  {savingEmployee
+                    ? "Saving..."
+                    : editingEmployee
+                      ? "Update employee"
+                      : "Save employee"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={closeEmployeeForm}
+                  className="rounded-lg border bg-white px-5 py-3 font-semibold"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {employees.length === 0 ? (
+            <p className="mt-8 text-slate-500">
+              No employees found for this company.
+            </p>
+          ) : (
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b text-slate-500">
+                    <th className="px-3 py-3">Employee</th>
+                    <th className="px-3 py-3">Number</th>
+                    <th className="px-3 py-3">Hire date</th>
+                    <th className="px-3 py-3">Province</th>
+                    <th className="px-3 py-3">Pay type</th>
+                    <th className="px-3 py-3">Frequency</th>
+                    <th className="px-3 py-3">Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {employees.map((employee) => (
+                    <tr key={employee.id} className="border-b">
+                      <td className="px-3 py-4 font-medium">
+                        {employee.firstName} {employee.lastName}
+                      </td>
+
+                      <td className="px-3 py-4">
+                        {employee.employeeNumber}
+                      </td>
+
+                      <td className="px-3 py-4">
+                        {dateInputValue(employee.hireDate) || "—"}
+                      </td>
+
+                      <td className="px-3 py-4">{employee.province}</td>
+                      <td className="px-3 py-4">{employee.payType}</td>
+                      <td className="px-3 py-4">{employee.payFrequency}</td>
+
+                      <td className="flex gap-2 px-3 py-4">
+                        <button
+                          type="button"
+                          onClick={() => startEditingEmployee(employee)}
+                          className="rounded border border-blue-300 px-3 py-1 text-blue-700 hover:bg-blue-50"
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => deleteEmployee(employee)}
+                          className="rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <TimeEntryPanel employees={employees} />
+        <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="text-xl font-bold">Pay runs</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                Create and calculate payroll for the selected company.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                showPayRunForm
+                  ? closePayRunForm()
+                  : openPayRunForm()
+              }
+              disabled={!companyId}
+              className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:bg-slate-400"
+            >
+              {showPayRunForm ? "Close" : "Create pay run"}
+            </button>
+          </div>
+
+          {showPayRunForm && (
+            <form
+              onSubmit={createPayRun}
+              className="mt-6 grid gap-4 rounded-lg bg-blue-50 p-5 md:grid-cols-2"
+            >
+              <input
+                name="payRunName"
+                required
+                placeholder="Pay run name *"
+                className="rounded border p-3 md:col-span-2"
+              />
+
+              <label className="flex flex-col gap-1 text-sm text-slate-600">
+                Pay period start
+                <input
+                  name="payPeriodStart"
+                  type="date"
+                  required
+                  className="rounded border p-3 text-base text-slate-900"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-sm text-slate-600">
+                Pay period end
+                <input
+                  name="payPeriodEnd"
+                  type="date"
+                  required
+                  value={payPeriodEnd}
+                  onChange={(event) =>
+                    setPayPeriodEnd(event.target.value)
+                  }
+                  className="rounded border p-3 text-base text-slate-900"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-sm text-slate-600">
+                Pay date
+                <input
+                  name="payDate"
+                  type="date"
+                  required
+                  className="rounded border p-3 text-base text-slate-900"
+                />
+              </label>
+
+              <select
+                name="payRunFrequency"
+                required
+                defaultValue="BI_WEEKLY"
+                className="rounded border p-3 self-end"
+              >
+                <option value="DAILY">Daily</option>
+                <option value="WEEKLY">Weekly</option>
+                <option value="BI_WEEKLY">Bi-weekly</option>
+                <option value="SEMI_MONTHLY">Semi-monthly</option>
+                <option value="MONTHLY">Monthly</option>
+              </select>
+
+              <div className="rounded-lg border border-blue-200 bg-white p-4 md:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-semibold text-slate-900">
+                      Employees included
+                    </h4>
+
+                    <p className="text-sm text-slate-600">
+                      Select employees for this pay run. Employees hired
+                      during the period are allowed.
+                    </p>
+                  </div>
+
+                  <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-800">
+                    {selectedEmployeeIds.length} selected
+                  </span>
+                </div>
+
+                {employees.length === 0 ? (
+                  <p className="mt-4 text-sm text-slate-500">
+                    No employees are available for this company.
+                  </p>
+                ) : (
+                  <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    {employees.map((employee) => {
+                      const unavailable =
+                        isEmployeeUnavailable(employee);
+
+                      const selected =
+                        selectedEmployeeIds.includes(employee.id);
+
+                      return (
+                        <label
+                          key={employee.id}
+                          className={`flex items-start gap-3 rounded-lg border p-3 ${
+                            unavailable
+                              ? "cursor-not-allowed bg-slate-100 opacity-60"
+                              : "cursor-pointer bg-white hover:border-blue-400"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            name="employeeIds"
+                            value={employee.id}
+                            checked={selected}
+                            disabled={unavailable}
+                            onChange={() => toggleEmployee(employee)}
+                            className="mt-1 h-4 w-4"
+                          />
+
+                          <span className="text-sm">
+                            <span className="block font-semibold">
+                              {employee.firstName} {employee.lastName}
+                            </span>
+
+                            <span className="block text-slate-600">
+                              Employee #{employee.employeeNumber}
+                            </span>
+
+                            <span className="block text-slate-600">
+                              Hire date:{" "}
+                              {dateInputValue(employee.hireDate) || "Unknown"}
+                            </span>
+
+                            {unavailable && (
+                              <span className="mt-1 block text-red-700">
+                                Starts after the pay period ends.
+                              </span>
+                            )}
+
+                            {!unavailable &&
+                              payPeriodEnd &&
+                              employee.hireDate &&
+                              dateInputValue(employee.hireDate) >
+                                dateInputValue(payPeriodEnd) && (
+                                <span className="mt-1 block text-red-700">
+                                  Employee is not eligible for this period.
+                                </span>
+                              )}
+
+                            {!unavailable &&
+                              payPeriodEnd &&
+                              employee.hireDate &&
+                              dateInputValue(employee.hireDate) >
+                                dateInputValue(
+                                  new Date().toISOString(),
+                                ) && (
+                                <span className="mt-1 block text-amber-700">
+                                  Future hire date.
+                                </span>
+                              )}
+
+                            {!unavailable &&
+                              payPeriodEnd &&
+                              employee.hireDate &&
+                              dateInputValue(employee.hireDate) <=
+                                dateInputValue(payPeriodEnd) && (
+                                <span className="mt-1 block text-green-700">
+                                  Eligible for this pay period.
+                                </span>
+                              )}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <p className="mt-4 text-sm text-slate-600">
+                  If no employees are selected, the backend will reject the
+                  pay run. Select at least one employee.
+                </p>
+              </div>
+
+              <div className="flex gap-3 md:col-span-2">
+                <button
+                  type="submit"
+                  disabled={
+                    savingPayRun || selectedEmployeeIds.length === 0
+                  }
+                  className="rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white disabled:bg-slate-400"
+                >
+                  {savingPayRun ? "Creating..." : "Create pay run"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={closePayRunForm}
+                  className="rounded-lg border bg-white px-5 py-3 font-semibold"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {payRuns.length === 0 ? (
+            <p className="mt-8 text-slate-500">
+              No pay runs found for this company.
+            </p>
+          ) : (
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b text-slate-500">
+                    <th className="px-3 py-3">Name</th>
+                    <th className="px-3 py-3">Period</th>
+                    <th className="px-3 py-3">Pay date</th>
+                    <th className="px-3 py-3">Frequency</th>
+                    <th className="px-3 py-3">Status</th>
+                    <th className="px-3 py-3">Totals</th>
+                    <th className="px-3 py-3">Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {payRuns.map((payRun) => (
+                    <tr key={payRun.id} className="border-b">
+                      <td className="px-3 py-4 font-medium">
+                        {payRun.name}
+                      </td>
+
+                      <td className="px-3 py-4">
+                        {dateInputValue(payRun.payPeriodStart)}{" "}
+                        – {dateInputValue(payRun.payPeriodEnd)}
+                      </td>
+
+                      <td className="px-3 py-4">
+                        {dateInputValue(payRun.payDate)}
+                      </td>
+
+                      <td className="px-3 py-4">{payRun.frequency}</td>
+
+                      <td className="px-3 py-4">
+                        {payRun.status || "Created"}
+                      </td>
+
+                      <td className="px-3 py-4">
+                        Gross: {money(payRun.totalGross)}
+                        <br />
+                        Net: {money(payRun.totalNet)}
+                      </td>
+
+                      <td className="px-3 py-4">
+                        <button
+                          type="button"
+                          onClick={() => calculatePayRun(payRun)}
+                          disabled={
+                            calculatingPayRunId === payRun.id
+                          }
+                          className="rounded border border-green-300 px-3 py-1 text-green-700 hover:bg-green-50 disabled:opacity-50"
+                        >
+                          {calculatingPayRunId === payRun.id
+                            ? "Calculating..."
+                            : "Calculate"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+
+============================================================
+FILE: C:\payroll-saas\frontend\src\app\dashboard\time-entry-panel.tsx
+============================================================
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+
+const API = "http://localhost:3001/api";
+
+type Employee = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  hireDate?: string;
+};
+
+type TimeEntry = {
+  id: string;
+  employeeId: string;
+  workDate: string;
+  regularHours: number | string;
+  overtimeHours: number | string;
+  notes?: string;
+};
+
+function dateValue(value?: string) {
+  return value ? value.slice(0, 10) : "";
+}
+
+function apiError(data: any, fallback: string) {
+  return Array.isArray(data?.message)
+    ? data.message.join(", ")
+    : data?.message || fallback;
+}
+
+export default function TimeEntryPanel({
+  employees,
+}: {
+  employees: Employee[];
+}) {
+  const [entries, setEntries] = useState<TimeEntry[]>([]);
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<TimeEntry | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function loadEntries() {
+    const accessToken = localStorage.getItem("accessToken");
+    if (!accessToken) return;
+
+    const response = await fetch(`${API}/time-entries`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(apiError(data, "Unable to load time entries."));
+    }
+
+    setEntries(Array.isArray(data) ? data : []);
+  }
+
+  useEffect(() => {
+    loadEntries().catch((loadError) => {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Unable to load time entries.",
+      );
+    });
+  }, []);
+
+  function employeeName(employeeId: string) {
+    const employee = employees.find((item) => item.id === employeeId);
+    return employee
+      ? `${employee.firstName} ${employee.lastName}`
+      : "Unknown employee";
+  }
+
+  function employeeHireDate(employeeId: string) {
+    const employee = employees.find((item) => item.id === employeeId);
+    return dateValue(employee?.hireDate);
+  }
+
+  function closeForm() {
+    setEditing(null);
+    setShowForm(false);
+  }
+
+  async function saveEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const accessToken = localStorage.getItem("accessToken");
+    const employeeId = String(form.get("employeeId"));
+    const workDate = String(form.get("workDate"));
+    const regularHours = Number(form.get("regularHours") || 0);
+    const overtimeHours = Number(form.get("overtimeHours") || 0);
+    const hireDate = employeeHireDate(employeeId);
+
+    if (hireDate && workDate < hireDate) {
+      setError("Work date cannot be before the employee hire date.");
+      return;
+    }
+
+    if (regularHours + overtimeHours > 24) {
+      setError("Combined hours cannot exceed 24 hours per day.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const isEditing = Boolean(editing);
+      const response = await fetch(
+        isEditing
+          ? `${API}/time-entries/${editing?.id}`
+          : `${API}/time-entries`,
+        {
+          method: isEditing ? "PATCH" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            employeeId,
+            workDate,
+            regularHours,
+            overtimeHours,
+            notes: form.get("notes") || undefined,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          apiError(
+            data,
+            isEditing
+              ? "Unable to update time entry."
+              : "Unable to create time entry.",
+          ),
+        );
+      }
+
+      setEntries((current) =>
+        isEditing
+          ? current.map((entry) =>
+              entry.id === data.id ? data : entry,
+            )
+          : [data, ...current],
+      );
+
+      setMessage(
+        isEditing
+          ? "Time entry updated successfully."
+          : "Time entry added successfully.",
+      );
+      closeForm();
+      formElement.reset();
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Unable to save time entry.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteEntry(entry: TimeEntry) {
+    if (!window.confirm("Delete this time entry?")) return;
+
+    const accessToken = localStorage.getItem("accessToken");
+    const response = await fetch(`${API}/time-entries/${entry.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      setError(apiError(data, "Unable to delete time entry."));
+      return;
+    }
+
+    setEntries((current) =>
+      current.filter((item) => item.id !== entry.id),
+    );
+    setMessage("Time entry deleted successfully.");
+  }
+
+  return (
+    <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 className="text-xl font-bold">Time entries</h3>
+          <p className="mt-1 text-sm text-slate-500">
+            Add one entry for each employee workday.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(null);
+            setError("");
+            setMessage("");
+            setShowForm(!showForm);
+          }}
+          disabled={employees.length === 0}
+          className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:bg-slate-400"
+        >
+          {showForm ? "Close" : "Add hours"}
+        </button>
+      </div>
+
+      {message && (
+        <p className="mt-4 rounded-lg bg-green-50 p-3 text-green-700">
+          {message}
+        </p>
+      )}
+
+      {error && (
+        <p className="mt-4 rounded-lg bg-red-50 p-3 text-red-700">
+          {error}
+        </p>
+      )}
+
+      {showForm && (
+        <form
+          key={editing?.id || "new"}
+          onSubmit={saveEntry}
+          className="mt-6 grid gap-4 rounded-lg bg-blue-50 p-5 md:grid-cols-2"
+        >
+          <h4 className="text-lg font-semibold md:col-span-2">
+            {editing ? "Edit time entry" : "Add time entry"}
+          </h4>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Employee
+            <select
+              name="employeeId"
+              required
+              defaultValue={editing?.employeeId || ""}
+              className="rounded border p-3 text-base font-normal text-slate-900"
+            >
+              <option value="">Select employee *</option>
+              {employees.map((employee) => (
+                <option key={employee.id} value={employee.id}>
+                  {employee.firstName} {employee.lastName} — hire date {dateValue(employee.hireDate)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Work date
+            <input
+              name="workDate"
+              type="date"
+              required
+              defaultValue={dateValue(editing?.workDate)}
+              className="rounded border p-3 text-base font-normal text-slate-900"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Regular hours
+            <input
+              name="regularHours"
+              type="number"
+              min="0"
+              max="24"
+              step="0.25"
+              required
+              defaultValue={editing?.regularHours ?? 0}
+              className="rounded border p-3 text-base font-normal text-slate-900"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            Overtime hours
+            <input
+              name="overtimeHours"
+              type="number"
+              min="0"
+              max="24"
+              step="0.25"
+              defaultValue={editing?.overtimeHours ?? 0}
+              className="rounded border p-3 text-base font-normal text-slate-900"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 md:col-span-2">
+            Notes
+            <input
+              name="notes"
+              defaultValue={editing?.notes || ""}
+              placeholder="Optional notes"
+              className="rounded border p-3 text-base font-normal text-slate-900"
+            />
+          </label>
+
+          <p className="text-sm text-slate-600 md:col-span-2">
+            Add a separate entry for each workday. Payroll totals all entries inside the pay period.
+          </p>
+
+          <div className="flex gap-3 md:col-span-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white disabled:bg-slate-400"
+            >
+              {saving ? "Saving..." : editing ? "Update entry" : "Add entry"}
+            </button>
+            <button
+              type="button"
+              onClick={closeForm}
+              className="rounded-lg border bg-white px-5 py-3 font-semibold"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      {entries.length === 0 ? (
+        <p className="mt-6 text-slate-500">No time entries found.</p>
+      ) : (
+        <div className="mt-6 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b text-slate-500">
+                <th className="px-3 py-3">Employee</th>
+                <th className="px-3 py-3">Work date</th>
+                <th className="px-3 py-3">Regular hours</th>
+                <th className="px-3 py-3">Overtime hours</th>
+                <th className="px-3 py-3">Notes</th>
+                <th className="px-3 py-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <tr key={entry.id} className="border-b">
+                  <td className="px-3 py-4">{employeeName(entry.employeeId)}</td>
+                  <td className="px-3 py-4">{dateValue(entry.workDate)}</td>
+                  <td className="px-3 py-4">{Number(entry.regularHours).toFixed(2)}</td>
+                  <td className="px-3 py-4">{Number(entry.overtimeHours).toFixed(2)}</td>
+                  <td className="px-3 py-4">{entry.notes || "—"}</td>
+                  <td className="flex gap-2 px-3 py-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditing(entry);
+                        setShowForm(true);
+                        setError("");
+                        setMessage("");
+                      }}
+                      className="rounded border border-blue-300 px-3 py-1 text-blue-700"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteEntry(entry)}
+                      className="rounded border border-red-300 px-3 py-1 text-red-700"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

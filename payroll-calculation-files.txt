@@ -1,0 +1,1009 @@
+PAYROLL CALCULATION FILES
+
+============================================================
+FILE: C:\payroll-saas\backend\src\payroll\payroll-calculation.service.ts
+============================================================
+import { Injectable } from '@nestjs/common';
+import { PayRun, PayRunLine, Employee, PayType, PayFrequency } from '@prisma/client';
+
+export interface EmployeePayInput {
+  employee: Employee;
+  regularHours: number;
+  overtimeHours: number;
+}
+
+@Injectable()
+export class PayrollCalculationService {
+  // CPP (2024)
+  private readonly CPP_EXEMPTION = 3500;
+  private readonly CPP_RATE_EMPLOYEE = 0.0595;
+  private readonly CPP_MAX_PENSIONABLE = 68500;
+  private readonly CPP_MAX_EMPLOYEE = 3867.50;
+
+  // CPP2 (2024)
+  private readonly CPP2_RATE_EMPLOYEE = 0.04;
+  private readonly CPP2_MAX_PENSIONABLE = 81900;
+  private readonly CPP2_MAX_EMPLOYEE = 269.10;
+
+  // EI (2024)
+  private readonly EI_RATE_EMPLOYEE = 0.0158;
+  private readonly EI_MAX_INSURABLE = 63200;
+  private readonly EI_MAX_EMPLOYEE = 998.56;
+
+  // Employer rates
+  private readonly CPP_RATE_EMPLOYER = 0.0595;
+  private readonly CPP2_RATE_EMPLOYER = 0.04;
+  private readonly EI_RATE_EMPLOYER = 1.4 * 0.0158;
+
+  // Federal basic personal amount (2024)
+  private readonly FEDERAL_BASIC_AMOUNT = 15705;
+
+  // BC provincial basic personal amount (2024)
+  private readonly BC_BASIC_AMOUNT = 11511;
+
+  // Federal tax brackets (2024)
+  private readonly FEDERAL_TAX_BRACKETS = [
+    { limit: 55867, rate: 0.15 },
+    { limit: 111733, rate: 0.205 },
+    { limit: 173669, rate: 0.26 },
+    { limit: 246752, rate: 0.29 },
+    { limit: Infinity, rate: 0.33 },
+  ];
+
+  // BC provincial tax brackets (2024)
+  private readonly BC_TAX_BRACKETS = [
+    { limit: 47937, rate: 0.0506 },
+    { limit: 95875, rate: 0.077 },
+    { limit: 109757, rate: 0.105 },
+    { limit: 132408, rate: 0.1229 },
+    { limit: 170000, rate: 0.147 },
+    { limit: 240000, rate: 0.168 },
+    { limit: Infinity, rate: 0.20 },
+  ];
+
+  calculate(inputs: EmployeePayInput[], payFrequency: PayFrequency) {
+    const payPeriodsPerYear = this.getPayPeriodsPerYear(payFrequency);
+
+    return inputs.map((input) => {
+      const grossPay = this.calculateGrossPay(
+        input.employee,
+        input.regularHours,
+        input.overtimeHours,
+      );
+
+      const { cpp, cpp2 } = this.calculateCPP(grossPay, payPeriodsPerYear);
+      const ei = this.calculateEI(grossPay);
+
+      const td1Federal = Number(input.employee.td1Federal ?? 0);
+      const td1Provincial = Number(input.employee.td1Provincial ?? 0);
+
+      const annualGross = grossPay * payPeriodsPerYear;
+      const federalTaxableIncome = Math.max(0, annualGross - td1Federal - this.FEDERAL_BASIC_AMOUNT);
+      const provincialTaxableIncome = Math.max(0, annualGross - td1Provincial - this.BC_BASIC_AMOUNT);
+
+      const annualFederalTax = this.calculateFederalTax(federalTaxableIncome);
+      const annualProvincialTax = this.calculateProvincialTax(provincialTaxableIncome, input.employee.province);
+
+      const federalTax = Math.max(0, annualFederalTax / payPeriodsPerYear);
+      const provincialTax = Math.max(0, annualProvincialTax / payPeriodsPerYear);
+
+      const totalDeductions = cpp + cpp2 + ei + federalTax + provincialTax;
+      const netPay = Math.max(0, grossPay - totalDeductions);
+
+      const cppEmployer = grossPay * this.CPP_RATE_EMPLOYER;
+      const cpp2Employer = Math.max(0, (grossPay - (this.CPP_MAX_PENSIONABLE / payPeriodsPerYear))) * this.CPP2_RATE_EMPLOYER;
+      const eiEmployer = grossPay * this.EI_RATE_EMPLOYER;
+      const totalEmployerContributions = cppEmployer + cpp2Employer + eiEmployer;
+
+      return {
+        employeeId: input.employee.id,
+        grossPay: Number(grossPay.toFixed(2)),
+        cppEmployee: Number(cpp.toFixed(2)),
+        cpp2Employee: Number(cpp2.toFixed(2)),
+        eiEmployee: Number(ei.toFixed(2)),
+        cppEmployer: Number(cppEmployer.toFixed(2)),
+        cpp2Employer: Number(cpp2Employer.toFixed(2)),
+        eiEmployer: Number(eiEmployer.toFixed(2)),
+        totalEmployerContributions: Number(totalEmployerContributions.toFixed(2)),
+        federalTax: Number(federalTax.toFixed(2)),
+        provincialTax: Number(provincialTax.toFixed(2)),
+        totalDeductions: Number(totalDeductions.toFixed(2)),
+        netPay: Number(netPay.toFixed(2)),
+      };
+    });
+  }
+
+  private calculateGrossPay(
+    employee: Employee,
+    regularHours: number,
+    overtimeHours: number,
+  ): number {
+    if (employee.payType === PayType.SALARY) {
+      return this.calculateSalaryGross(employee);
+    } else if (employee.payType === PayType.HOURLY) {
+      return this.calculateHourlyGross(employee, regularHours, overtimeHours);
+    } else if (employee.payType === PayType.COMMISSION) {
+      return this.calculateCommissionGross(employee);
+    } else {
+      // MIXED or fallback
+      return this.calculateHourlyGross(employee, regularHours, overtimeHours);
+    }
+  }
+
+  private calculateSalaryGross(employee: Employee): number {
+    const salaryRate = Number(employee.salaryRate ?? 0);
+    const payFrequency = employee.payFrequency;
+
+    let periodsPerYear: number;
+    switch (payFrequency) {
+      case PayFrequency.WEEKLY:
+        periodsPerYear = 52;
+        break;
+      case PayFrequency.BI_WEEKLY:
+        periodsPerYear = 26;
+        break;
+      case PayFrequency.SEMI_MONTHLY:
+        periodsPerYear = 24;
+        break;
+      case PayFrequency.MONTHLY:
+        periodsPerYear = 12;
+        break;
+      default:
+        periodsPerYear = 52;
+    }
+
+    return salaryRate / periodsPerYear;
+  }
+
+  private calculateHourlyGross(
+    employee: Employee,
+    regularHours: number,
+    overtimeHours: number,
+  ): number {
+    const hourlyRate = Number(employee.hourlyRate ?? 0);
+    const regularPay = regularHours * hourlyRate;
+    const overtimePay = overtimeHours * hourlyRate * 1.5;
+    return regularPay + overtimePay;
+  }
+
+  private calculateCommissionGross(employee: Employee): number {
+    const commissionRate = Number(employee.commissionRate ?? 0);
+    return commissionRate;
+  }
+
+  private calculateCPP(grossPay: number, payPeriodsPerYear: number): { cpp: number; cpp2: number } {
+    const exemptionPerPeriod = this.CPP_EXEMPTION / payPeriodsPerYear;
+    const pensionablePay = Math.max(0, grossPay - exemptionPerPeriod);
+
+    const cpp = Math.min(
+      pensionablePay * this.CPP_RATE_EMPLOYEE,
+      this.CPP_MAX_EMPLOYEE / payPeriodsPerYear,
+    );
+
+    const cpp2PensionableMaxPerPeriod = this.CPP2_MAX_PENSIONABLE / payPeriodsPerYear;
+    const cpp2Base = Math.max(0, Math.min(grossPay, cpp2PensionableMaxPerPeriod) - (this.CPP_MAX_PENSIONABLE / payPeriodsPerYear));
+    const cpp2 = Math.min(
+      cpp2Base * this.CPP2_RATE_EMPLOYEE,
+      this.CPP2_MAX_EMPLOYEE / payPeriodsPerYear,
+    );
+
+    return { cpp: Math.max(0, cpp), cpp2: Math.max(0, cpp2) };
+  }
+
+  private calculateEI(grossPay: number): number {
+    return Math.min(grossPay * this.EI_RATE_EMPLOYEE, this.EI_MAX_EMPLOYEE / 52);
+  }
+
+  private calculateFederalTax(taxableIncome: number): number {
+    let tax = 0;
+    let previousLimit = 0;
+
+    for (const bracket of this.FEDERAL_TAX_BRACKETS) {
+      if (taxableIncome <= previousLimit) break;
+      const taxableInBracket = Math.min(taxableIncome, bracket.limit) - previousLimit;
+      tax += taxableInBracket * bracket.rate;
+      previousLimit = bracket.limit;
+    }
+
+    return tax;
+  }
+
+  private calculateProvincialTax(taxableIncome: number, province: string): number {
+    if (province.toUpperCase() === 'BC') {
+      return this.calculateBCTax(taxableIncome);
+    }
+    return 0;
+  }
+
+  private calculateBCTax(taxableIncome: number): number {
+    let tax = 0;
+    let previousLimit = 0;
+
+    for (const bracket of this.BC_TAX_BRACKETS) {
+      if (taxableIncome <= previousLimit) break;
+      const taxableInBracket = Math.min(taxableIncome, bracket.limit) - previousLimit;
+      tax += taxableInBracket * bracket.rate;
+      previousLimit = bracket.limit;
+    }
+
+    return tax;
+  }
+
+  private getPayPeriodsPerYear(frequency: PayFrequency): number {
+    switch (frequency) {
+      case PayFrequency.DAILY:
+        return 365;
+      case PayFrequency.WEEKLY:
+        return 52;
+      case PayFrequency.BI_WEEKLY:
+        return 26;
+      case PayFrequency.SEMI_MONTHLY:
+        return 24;
+      case PayFrequency.MONTHLY:
+        return 12;
+      default:
+        return 52;
+    }
+  }
+}
+
+============================================================
+FILE: C:\payroll-saas\backend\src\payroll\payroll-rates.constants.ts
+============================================================
+export interface TaxBracket {
+  upTo: number | null;
+  rate: number;
+}
+
+export interface ProvincialRates {
+  basicPersonalAmount: number;
+  brackets: TaxBracket[];
+}
+
+export interface YearlyTaxRates {
+  year: number;
+  cpp: {
+    rate: number;
+    maxEarnings: number;
+    exemption: number;
+    maxContribution: number;
+  };
+  cpp2: {
+    rate: number;
+    maxEarnings: number;
+    maxContribution: number;
+  };
+  ei: {
+    rate: number;
+    maxInsurableEarnings: number;
+    maxContribution: number;
+  };
+  federal: {
+    basicPersonalAmount: number;
+    brackets: TaxBracket[];
+  };
+  provincial: {
+    [provinceCode: string]: ProvincialRates;
+  };
+}
+
+// Sources: Canada Revenue Agency (canada.ca) "Current year tax rates and income
+// brackets (2026)", CPP/CPP2 contribution rates and maximums, EI premium rates
+// and maximums, and provincial finance department publications. Verified August 2026.
+// NOTE: Quebec (QC) is intentionally omitted. Quebec has its own provincial tax
+// system (administered by Revenu Québec) plus QPP (instead of CPP) and QPIP
+// (instead of/alongside EI), which require separate calculation logic entirely.
+// Do not guess QC numbers into this table — add a dedicated QC calculation path
+// before processing payroll for Quebec employees.
+export const TAX_RATES: { [year: number]: YearlyTaxRates } = {
+  2026: {
+    year: 2026,
+    cpp: {
+      rate: 0.0595,
+      maxEarnings: 74600,
+      exemption: 3500,
+      maxContribution: 4230.45,
+    },
+    cpp2: {
+      rate: 0.04,
+      maxEarnings: 85000,
+      maxContribution: 416.0,
+    },
+    ei: {
+      rate: 0.0163,
+      maxInsurableEarnings: 68900,
+      maxContribution: 1123.07,
+    },
+    federal: {
+      basicPersonalAmount: 16452,
+      brackets: [
+        { upTo: 58523, rate: 0.14 },
+        { upTo: 117045, rate: 0.205 },
+        { upTo: 181440, rate: 0.26 },
+        { upTo: 258482, rate: 0.29 },
+        { upTo: null, rate: 0.33 },
+      ],
+    },
+    provincial: {
+      AB: {
+        basicPersonalAmount: 22769,
+        brackets: [
+          { upTo: 61200, rate: 0.08 },
+          { upTo: 154259, rate: 0.1 },
+          { upTo: 185111, rate: 0.12 },
+          { upTo: 246813, rate: 0.13 },
+          { upTo: 370220, rate: 0.14 },
+          { upTo: null, rate: 0.15 },
+        ],
+      },
+      BC: {
+        basicPersonalAmount: 13216,
+        brackets: [
+          { upTo: 50363, rate: 0.056 },
+          { upTo: 100728, rate: 0.077 },
+          { upTo: 115648, rate: 0.105 },
+          { upTo: 140430, rate: 0.1229 },
+          { upTo: 190405, rate: 0.147 },
+          { upTo: 265545, rate: 0.168 },
+          { upTo: null, rate: 0.205 },
+        ],
+      },
+      MB: {
+        basicPersonalAmount: 15780,
+        brackets: [
+          { upTo: 47564, rate: 0.108 },
+          { upTo: 101200, rate: 0.1275 },
+          { upTo: null, rate: 0.174 },
+        ],
+      },
+      NB: {
+        basicPersonalAmount: 13664,
+        brackets: [
+          { upTo: 52333, rate: 0.094 },
+          { upTo: 104666, rate: 0.14 },
+          { upTo: 193861, rate: 0.16 },
+          { upTo: null, rate: 0.195 },
+        ],
+      },
+      NL: {
+        basicPersonalAmount: 13094,
+        brackets: [
+          { upTo: 44678, rate: 0.087 },
+          { upTo: 89354, rate: 0.145 },
+          { upTo: 159528, rate: 0.158 },
+          { upTo: 223340, rate: 0.178 },
+          { upTo: 285319, rate: 0.198 },
+          { upTo: 570638, rate: 0.208 },
+          { upTo: 1141275, rate: 0.213 },
+          { upTo: null, rate: 0.218 },
+        ],
+      },
+      NS: {
+        basicPersonalAmount: 11932,
+        brackets: [
+          { upTo: 30995, rate: 0.0879 },
+          { upTo: 61991, rate: 0.1495 },
+          { upTo: 97417, rate: 0.1667 },
+          { upTo: 157124, rate: 0.175 },
+          { upTo: null, rate: 0.21 },
+        ],
+      },
+      NT: {
+        basicPersonalAmount: 18198,
+        brackets: [
+          { upTo: 53003, rate: 0.059 },
+          { upTo: 106009, rate: 0.086 },
+          { upTo: 172346, rate: 0.122 },
+          { upTo: null, rate: 0.1405 },
+        ],
+      },
+      NU: {
+        basicPersonalAmount: 19659,
+        brackets: [
+          { upTo: 55801, rate: 0.04 },
+          { upTo: 111602, rate: 0.07 },
+          { upTo: 181439, rate: 0.09 },
+          { upTo: null, rate: 0.115 },
+        ],
+      },
+      ON: {
+        basicPersonalAmount: 12989,
+        brackets: [
+          { upTo: 53891, rate: 0.0505 },
+          { upTo: 107785, rate: 0.0915 },
+          { upTo: 150000, rate: 0.1116 },
+          { upTo: 220000, rate: 0.1216 },
+          { upTo: null, rate: 0.1316 },
+        ],
+      },
+      PE: {
+        basicPersonalAmount: 15000,
+        brackets: [
+          { upTo: 33928, rate: 0.095 },
+          { upTo: 65820, rate: 0.1347 },
+          { upTo: 106890, rate: 0.166 },
+          { upTo: 142520, rate: 0.1762 },
+          { upTo: 200000, rate: 0.19 },
+          { upTo: null, rate: 0.2 },
+        ],
+      },
+      SK: {
+        basicPersonalAmount: 20381,
+        brackets: [
+          { upTo: 54532, rate: 0.105 },
+          { upTo: 155805, rate: 0.125 },
+          { upTo: null, rate: 0.145 },
+        ],
+      },
+      YT: {
+        basicPersonalAmount: 16452,
+        brackets: [
+          { upTo: 58523, rate: 0.064 },
+          { upTo: 117045, rate: 0.09 },
+          { upTo: 181440, rate: 0.109 },
+          { upTo: 500000, rate: 0.128 },
+          { upTo: null, rate: 0.15 },
+        ],
+      },
+    },
+  },
+};
+
+export function getTaxRatesForYear(year: number): YearlyTaxRates {
+  const rates = TAX_RATES[year];
+  if (!rates) {
+    throw new Error(
+      `No tax rates configured for year ${year}. Add TAX_RATES[${year}] to payroll-rates.constants.ts before processing pay runs in this year.`,
+    );
+  }
+  return rates;
+}
+
+export function getProvincialRates(year: number, province: string): ProvincialRates {
+  const yearRates = getTaxRatesForYear(year);
+  const provRates = yearRates.provincial[province];
+  if (!provRates) {
+    throw new Error(
+      `No provincial tax rates configured for ${province} in ${year}. Add it to payroll-rates.constants.ts.`,
+    );
+  }
+  return provRates;
+}
+
+============================================================
+FILE: C:\payroll-saas\backend\src\payroll\payroll.controller.ts
+============================================================
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Request,
+  HttpCode,
+  HttpStatus,
+  BadRequestException,
+} from '@nestjs/common';
+import { PayrollService } from './payroll.service';
+import { CreatePayRunDto } from './dto/create-payrun.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+
+@Controller('pay-runs')
+@UseGuards(JwtAuthGuard)
+export class PayrollController {
+  constructor(private readonly payrollService: PayrollService) {}
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  create(@Request() req, @Body() dto: CreatePayRunDto) {
+    return this.payrollService.create(dto, req.user.id, req.user.organizationId);
+  }
+
+  @Get()
+  findAll(@Request() req, @Query('companyId') companyId: string) {
+    if (!companyId) {
+      throw new BadRequestException('companyId query parameter is required');
+    }
+    return this.payrollService.findAll(req.user.organizationId);
+  }
+
+  @Get(':id')
+  findOne(@Request() req, @Param('id') id: string) {
+    return this.payrollService.findOne(req.user.organizationId, id);
+  }
+
+  @Post(':id/calculate')
+  calculate(@Request() req, @Param('id') id: string) {
+    return this.payrollService.calculate(id, req.user.organizationId);
+  }
+}
+
+============================================================
+FILE: C:\payroll-saas\backend\src\payroll\payroll.module.ts
+============================================================
+import { Module } from '@nestjs/common';
+import { PayrollController } from './payroll.controller';
+import { PayrollService } from './payroll.service';
+import { PayrollCalculationService } from './payroll-calculation.service';
+
+@Module({
+  controllers: [PayrollController],
+  providers: [PayrollService, PayrollCalculationService],
+})
+export class PayrollModule {}
+
+============================================================
+FILE: C:\payroll-saas\backend\src\payroll\payroll.service.ts
+============================================================
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import {
+  EmployeePayInput,
+  PayrollCalculationService,
+} from './payroll-calculation.service';
+import { CreatePayRunDto } from './dto/create-payrun.dto';
+
+@Injectable()
+export class PayrollService {
+  private prisma: PrismaClient;
+
+  constructor(
+    private calculationService: PayrollCalculationService,
+  ) {
+    this.prisma = new PrismaClient();
+  }
+
+  async create(
+    createPayRunDto: CreatePayRunDto,
+    userId: string,
+    organizationId: string,
+  ) {
+    const company = await this.prisma.company.findUnique({
+      where: {
+        id: createPayRunDto.companyId,
+      },
+    });
+
+    if (!company) {
+      throw new NotFoundException(
+        `Company ${createPayRunDto.companyId} not found`,
+      );
+    }
+
+    if (company.organizationId !== organizationId) {
+      throw new ForbiddenException(
+        'You do not have access to this company',
+      );
+    }
+
+    const payPeriodStart = new Date(
+      createPayRunDto.payPeriodStart,
+    );
+
+    const payPeriodEnd = new Date(
+      createPayRunDto.payPeriodEnd,
+    );
+
+    if (payPeriodStart > payPeriodEnd) {
+      throw new BadRequestException(
+        'Pay period start date cannot be after the pay period end date.',
+      );
+    }
+
+    const allActiveEmployees =
+      await this.prisma.employee.findMany({
+        where: {
+          companyId: createPayRunDto.companyId,
+          isActive: true,
+          terminationDate: null,
+        },
+      });
+
+    const selectedEmployeeIds = [
+      ...new Set(createPayRunDto.employeeIds ?? []),
+    ];
+
+    if (selectedEmployeeIds.length > 0) {
+      const activeEmployeeIds = new Set(
+        allActiveEmployees.map((employee) => employee.id),
+      );
+
+      const invalidEmployeeIds =
+        selectedEmployeeIds.filter(
+          (employeeId) =>
+            !activeEmployeeIds.has(employeeId),
+        );
+
+      if (invalidEmployeeIds.length > 0) {
+        throw new BadRequestException(
+          'One or more selected employees do not belong to this company or are inactive.',
+        );
+      }
+
+      const employeesStartingAfterPeriod =
+        allActiveEmployees.filter(
+          (employee) =>
+            selectedEmployeeIds.includes(employee.id) &&
+            employee.hireDate > payPeriodEnd,
+        );
+
+      if (employeesStartingAfterPeriod.length > 0) {
+        const employeeNames =
+          employeesStartingAfterPeriod
+            .map(
+              (employee) =>
+                `${employee.firstName} ${employee.lastName}`,
+            )
+            .join(', ');
+
+        throw new BadRequestException(
+          `The following employees start after the pay period ends: ${employeeNames}`,
+        );
+      }
+    }
+
+    let employees = allActiveEmployees.filter(
+      (employee) =>
+        employee.hireDate <= payPeriodEnd,
+    );
+
+    if (selectedEmployeeIds.length > 0) {
+      employees = employees.filter((employee) =>
+        selectedEmployeeIds.includes(employee.id),
+      );
+    }
+
+    if (employees.length === 0) {
+      throw new BadRequestException(
+        'At least one eligible employee must be included in the pay run.',
+      );
+    }
+
+    const payRun = await this.prisma.payRun.create({
+      data: {
+        name: createPayRunDto.name,
+        payPeriodStart,
+        payPeriodEnd,
+        payDate: new Date(createPayRunDto.payDate),
+        status: 'DRAFT',
+        frequency: createPayRunDto.frequency,
+        totalGross: 0,
+        totalDeductions: 0,
+        totalNet: 0,
+        totalEmployerContributions: 0,
+        companyId: createPayRunDto.companyId,
+        createdBy: userId,
+      },
+    });
+
+    const inputs: EmployeePayInput[] = employees.map(
+      (employee) => ({
+        employee,
+        regularHours: 0,
+        overtimeHours: 0,
+      }),
+    );
+
+    const calculations = this.calculationService.calculate(
+      inputs,
+      createPayRunDto.frequency,
+    );
+
+    let totalGross = 0;
+    let totalDeductions = 0;
+    let totalNet = 0;
+    let totalEmployerContributions = 0;
+
+    for (const result of calculations) {
+      await this.prisma.payRunLine.create({
+        data: {
+          payRunId: payRun.id,
+          employeeId: result.employeeId,
+          grossPay: result.grossPay,
+          cppEmployee: result.cppEmployee,
+          cpp2Employee: result.cpp2Employee,
+          eiEmployee: result.eiEmployee,
+          cppEmployer: result.cppEmployer,
+          cpp2Employer: result.cpp2Employer,
+          eiEmployer: result.eiEmployer,
+          totalEmployerContributions:
+            result.totalEmployerContributions,
+          federalTax: result.federalTax,
+          provincialTax: result.provincialTax,
+          totalDeductions: result.totalDeductions,
+          netPay: result.netPay,
+        },
+      });
+
+      totalGross += result.grossPay;
+      totalDeductions += result.totalDeductions;
+      totalNet += result.netPay;
+      totalEmployerContributions +=
+        result.totalEmployerContributions;
+    }
+
+    await this.prisma.payRun.update({
+      where: {
+        id: payRun.id,
+      },
+      data: {
+        totalGross,
+        totalDeductions,
+        totalNet,
+        totalEmployerContributions,
+      },
+    });
+
+    return this.getPayRunWithLines(
+      payRun.id,
+      organizationId,
+    );
+  }
+
+  async calculate(
+    payRunId: string,
+    organizationId: string,
+  ) {
+    const payRun = await this.prisma.payRun.findUnique({
+      where: {
+        id: payRunId,
+      },
+      include: {
+        lines: {
+          include: {
+            employee: true,
+          },
+        },
+      },
+    });
+
+    if (!payRun) {
+      throw new NotFoundException(
+        `PayRun ${payRunId} not found`,
+      );
+    }
+
+    const company = await this.prisma.company.findUnique({
+      where: {
+        id: payRun.companyId,
+      },
+    });
+
+    if (!company || company.organizationId !== organizationId) {
+      throw new ForbiddenException(
+        'You do not have access to this company',
+      );
+    }
+
+    const inputs: EmployeePayInput[] = [];
+
+    for (const line of payRun.lines) {
+      const effectiveStartDate =
+        line.employee.hireDate >
+        payRun.payPeriodStart
+          ? line.employee.hireDate
+          : payRun.payPeriodStart;
+
+      const timeEntries =
+        await this.prisma.timeEntry.findMany({
+          where: {
+            employeeId: line.employeeId,
+            workDate: {
+              gte: effectiveStartDate,
+              lte: payRun.payPeriodEnd,
+            },
+          },
+        });
+
+      const regularHours = timeEntries.reduce(
+        (sum, entry) =>
+          sum + Number(entry.regularHours),
+        0,
+      );
+
+      const overtimeHours = timeEntries.reduce(
+        (sum, entry) =>
+          sum + Number(entry.overtimeHours),
+        0,
+      );
+
+      inputs.push({
+        employee: line.employee,
+        regularHours,
+        overtimeHours,
+      });
+    }
+
+    const calculations = this.calculationService.calculate(
+      inputs,
+      payRun.frequency,
+    );
+
+    let totalGross = 0;
+    let totalDeductions = 0;
+    let totalNet = 0;
+    let totalEmployerContributions = 0;
+
+    for (
+      let index = 0;
+      index < calculations.length;
+      index++
+    ) {
+      const result = calculations[index];
+      const line = payRun.lines[index];
+
+      await this.prisma.payRunLine.update({
+        where: {
+          id: line.id,
+        },
+        data: {
+          regularHours: inputs[index].regularHours,
+          overtimeHours: inputs[index].overtimeHours,
+          grossPay: result.grossPay,
+          cppEmployee: result.cppEmployee,
+          cpp2Employee: result.cpp2Employee,
+          eiEmployee: result.eiEmployee,
+          cppEmployer: result.cppEmployer,
+          cpp2Employer: result.cpp2Employer,
+          eiEmployer: result.eiEmployer,
+          totalEmployerContributions:
+            result.totalEmployerContributions,
+          federalTax: result.federalTax,
+          provincialTax: result.provincialTax,
+          totalDeductions: result.totalDeductions,
+          netPay: result.netPay,
+        },
+      });
+
+      totalGross += result.grossPay;
+      totalDeductions += result.totalDeductions;
+      totalNet += result.netPay;
+      totalEmployerContributions +=
+        result.totalEmployerContributions;
+    }
+
+    await this.prisma.payRun.update({
+      where: {
+        id: payRunId,
+      },
+      data: {
+        totalGross,
+        totalDeductions,
+        totalNet,
+        totalEmployerContributions,
+      },
+    });
+
+    return this.getPayRunWithLines(
+      payRunId,
+      organizationId,
+    );
+  }
+
+  async findAll(organizationId: string) {
+    const companies = await this.prisma.company.findMany({
+      where: {
+        organizationId,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    const companyIds = companies.map(
+      (company) => company.id,
+    );
+
+    return this.prisma.payRun.findMany({
+      where: {
+        companyId: {
+          in: companyIds,
+        },
+      },
+      include: {
+        company: true,
+      },
+      orderBy: {
+        payDate: 'desc',
+      },
+    });
+  }
+
+  async findOne(
+    organizationId: string,
+    id: string,
+  ) {
+    return this.getPayRunWithLines(
+      id,
+      organizationId,
+    );
+  }
+
+  private async getPayRunWithLines(
+    id: string,
+    organizationId: string,
+  ) {
+    const payRun = await this.prisma.payRun.findUnique({
+      where: {
+        id,
+      },
+      include: {
+        lines: {
+          include: {
+            employee: true,
+          },
+        },
+      },
+    });
+
+    if (!payRun) {
+      throw new NotFoundException(`PayRun ${id} not found`);
+    }
+
+    const company = await this.prisma.company.findUnique({
+      where: {
+        id: payRun.companyId,
+      },
+    });
+
+    if (!company || company.organizationId !== organizationId) {
+      throw new ForbiddenException(
+        'You do not have access to this company',
+      );
+    }
+
+    return payRun;
+  }
+}
+
+============================================================
+FILE: C:\payroll-saas\backend\src\payroll\dto\create-payrun.dto.ts
+============================================================
+import {
+  IsArray,
+  IsDateString,
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
+
+export enum PayFrequencyDto {
+  DAILY = 'DAILY',
+  WEEKLY = 'WEEKLY',
+  BI_WEEKLY = 'BI_WEEKLY',
+  SEMI_MONTHLY = 'SEMI_MONTHLY',
+  MONTHLY = 'MONTHLY',
+}
+
+export class CreatePayRunDto {
+  @IsUUID()
+  companyId: string;
+
+  @IsString()
+  name: string;
+
+  @IsDateString()
+  payPeriodStart: string;
+
+  @IsDateString()
+  payPeriodEnd: string;
+
+  @IsDateString()
+  payDate: string;
+
+  @IsEnum(PayFrequencyDto)
+  frequency: PayFrequencyDto;
+
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  employeeIds?: string[];
+}

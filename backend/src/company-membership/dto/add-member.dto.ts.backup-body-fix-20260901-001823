@@ -1,0 +1,17 @@
+export type CompanyRoleValue =
+  | 'OWNER'
+  | 'PAYROLL_SUPERVISOR'
+  | 'ACCOUNTS_MANAGER'
+  | 'PAYROLL_CLERK'
+  | 'ACCOUNTANT'
+  | 'HR_MANAGER'
+  | 'EMPLOYEE_SELF_SERVICE'
+  | 'AUDITOR';
+
+export class AddMemberDto {
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: CompanyRoleValue;
+  temporaryPassword: string;
+}

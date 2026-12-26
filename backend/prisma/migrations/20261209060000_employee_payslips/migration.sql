@@ -1,0 +1,6 @@
+ALTER TYPE "Role" ADD VALUE 'EMPLOYEE_SELF_SERVICE';
+ALTER TABLE "Employee" ADD COLUMN "userId" TEXT;
+CREATE UNIQUE INDEX "Employee_userId_key" ON "Employee"("userId");
+ALTER TABLE "Employee" ADD CONSTRAINT "Employee_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "CompanyMembership" ADD COLUMN "canViewPayslips" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "PayRunLine" ADD COLUMN "payslipSnapshot" JSONB;

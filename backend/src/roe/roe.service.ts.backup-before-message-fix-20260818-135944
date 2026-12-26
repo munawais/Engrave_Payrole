@@ -1,0 +1,100 @@
+import { ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { PrismaClient, ROEReason } from '@prisma/client';
+
+const REASON_CODE_MAP: Record<string, ROEReason> = {
+  A00: ROEReason.SHORTAGE_OF_WORK,
+  A01: ROEReason.SHORTAGE_OF_WORK,
+  B00: ROEReason.STRIKE_LOCKOUT,
+  D00: ROEReason.SICKNESS,
+  E00: ROEReason.RESIGNATION,
+  E02: ROEReason.RESIGNATION,
+  E03: ROEReason.RESIGNATION,
+  E04: ROEReason.RESIGNATION,
+  E05: ROEReason.RESIGNATION,
+  E06: ROEReason.RESIGNATION,
+  E09: ROEReason.RESIGNATION,
+  E10: ROEReason.RESIGNATION,
+  E11: ROEReason.RESIGNATION,
+  F00: ROEReason.MATERNITY_LEAVE,
+  G00: ROEReason.OTHER,
+  G07: ROEReason.OTHER,
+  H00: ROEReason.OTHER,
+  J00: ROEReason.OTHER,
+  K00: ROEReason.OTHER,
+  K12: ROEReason.OTHER,
+  K13: ROEReason.OTHER,
+  K14: ROEReason.OTHER,
+  K16: ROEReason.OTHER,
+  K17: ROEReason.OTHER,
+  M00: ROEReason.TERMINATION,
+  M08: ROEReason.TERMINATION,
+  N00: ROEReason.OTHER,
+  P00: ROEReason.PARENTAL_LEAVE,
+  Z00: ROEReason.COMPASSIONATE_CARE,
+};
+
+@Injectable()
+export class ROEService {
+private mapRoeReason(code: string): ROEReason {
+const map: Record<string, ROEReason> = {
+E05: ROEReason.VOLUNTARY_RETIREMENT,
+G00: ROEReason.MANDATORY_RETIREMENT,
+G07: ROEReason.RETIREMENT_WORKFORCE_REDUCTION,
+A00: ROEReason.SHORTAGE_OF_WORK,
+A01: ROEReason.END_OF_CONTRACT,
+E00: ROEReason.RESIGNATION,
+M00: ROEReason.TERMINATION,
+H00: ROEReason.STRIKE_LOCKOUT,
+P00: ROEReason.PARENTAL_LEAVE,
+S00: ROEReason.SICKNESS,
+W00: ROEReason.OTHER,
+};
+const reason = map[code.toUpperCase()];
+if (!reason) throw new BadRequestException(Unsupported ROE reason code: );
+return reason;
+}
+  private readonly prisma = new PrismaClient();
+
+  private mapReason(reason: string): ROEReason {
+    const code = reason.split(':')[0].trim().toUpperCase();
+    const mapped = REASON_CODE_MAP[code] || REASON_CODE_MAP[reason.trim().toUpperCase()];
+    if (!mapped) throw new BadRequestException(`Unsupported ROE reason code: ${reason}`);
+    return mapped;
+  }
+
+  async createROE(employeeId: string, reasonForLeaving: string, interruptionDate: string, organizationId: string) {
+    const employee = await this.prisma.employee.findUnique({ where: { id: employeeId }, include: { company: true } });
+    if (!employee || employee.company.organizationId !== organizationId) throw new ForbiddenException('You do not have access to this employee');
+
+    const interruptionDateObj = new Date(interruptionDate);
+    if (Number.isNaN(interruptionDateObj.getTime())) throw new BadRequestException('Invalid interruption date');
+
+    const startDate = new Date(interruptionDateObj);
+    startDate.setDate(startDate.getDate() - 364);
+    const payRunLines = await this.prisma.payRunLine.findMany({ where: { employeeId, payRun: { payPeriodStart: { gte: startDate }, payPeriodEnd: { lte: interruptionDateObj } } }, include: { payRun: true }, orderBy: { payRun: { payPeriodStart: 'asc' } } });
+    const insurableEarnings = payRunLines.reduce((total, line) => total + Number(line.grossPay), 0);
+    const insurableHours = payRunLines.reduce((total, line) => total + Number(line.regularHours) + Number(line.overtimeHours), 0);
+    const payPeriods = payRunLines.map((line) => ({ startDate: line.payRun.payPeriodStart, endDate: line.payRun.payPeriodEnd, insurableHours: Number(line.regularHours) + Number(line.overtimeHours), insurableEarnings: Number(line.grossPay) }));
+    const first = payRunLines[0]?.payRun;
+    const last = payRunLines[payRunLines.length - 1]?.payRun;
+
+    return this.prisma.rOE.create({ data: { referenceNumber: `ROE-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`, employeeId, companyId: employee.companyId, issueDate: new Date(), reasonForLeaving: this.mapReason(reasonForLeaving), interruptionDate: interruptionDateObj, insurableEarnings, insurableHours, payPeriods, firstPayPeriodStart: first?.payPeriodStart, firstPayPeriodEnd: first?.payPeriodEnd, lastPayPeriodStart: last?.payPeriodStart, lastPayPeriodEnd: last?.payPeriodEnd, status: 'DRAFT' }, include: { employee: true, company: true } });
+  }
+
+  async getROE(roeId: string, organizationId: string) {
+    const roe = await this.prisma.rOE.findUnique({ where: { id: roeId }, include: { employee: true, company: true } });
+    if (!roe) throw new NotFoundException('ROE not found');
+    if (roe.company.organizationId !== organizationId) throw new ForbiddenException('You do not have access to this ROE');
+    return roe;
+  }
+
+  async getROEsByCompany(companyId: string, organizationId: string) {
+    const company = await this.prisma.company.findUnique({ where: { id: companyId } });
+    if (!company || company.organizationId !== organizationId) throw new ForbiddenException('You do not have access to this company');
+    return this.prisma.rOE.findMany({ where: { companyId }, include: { employee: true }, orderBy: { issueDate: 'desc' } });
+  }
+
+  generateServiceCanadaXml(roe: any) {
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<ROE>\n  <ReferenceNumber>${roe.referenceNumber}</ReferenceNumber>\n  <SIN>${roe.employee.sin}</SIN>\n  <EmployeeName>${roe.employee.firstName} ${roe.employee.lastName}</EmployeeName>\n  <ReasonForLeaving>${roe.reasonForLeaving}</ReasonForLeaving>\n  <InterruptionDate>${roe.interruptionDate.toISOString()}</InterruptionDate>\n  <InsurableEarnings>${Number(roe.insurableEarnings).toFixed(2)}</InsurableEarnings>\n  <InsurableHours>${Number(roe.insurableHours).toFixed(2)}</InsurableHours>\n  <VacationPay>${Number(roe.vacationPay || 0).toFixed(2)}</VacationPay>\n  <PayrollAccount>${roe.company.craPayrollAccount || ''}</PayrollAccount>\n  <IssueDate>${roe.issueDate.toISOString()}</IssueDate>\n</ROE>`;
+  }
+}

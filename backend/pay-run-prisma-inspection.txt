@@ -1,0 +1,152 @@
+﻿
+>   regularHours   Decimal         @default(0) @db.Decimal(5, 2)
+>   overtimeHours  Decimal         @default(0) @db.Decimal(5, 2)
+    notes          String?
+    createdAt      DateTime        @default(now())
+    updatedAt      DateTime        @updatedAt
+    approvedAt     DateTime?
+    breakMinutes   Int             @default(0)
+    endTime        String?
+    entrySource    EntrySource     @default(ADMIN)
+    rejectedReason String?
+    startTime      String?
+    status         TimeEntryStatus @default(APPROVED)
+    employee       Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  
+    @@unique([employeeId, workDate])
+    @@index([employeeId])
+    @@index([status])
+    @@index([workDate])
+  }
+  
+> model PayRun {
+    id                         String          @id @default(uuid())
+    name                       String
+    payPeriodStart             DateTime
+    payPeriodEnd               DateTime
+    payDate                    DateTime
+    status                     PayRunStatus    @default(DRAFT)
+    frequency                  PayFrequency
+    totalGross                 Decimal         @default(0) @db.Decimal(12, 2)
+    totalDeductions            Decimal         @default(0) @db.Decimal(12, 2)
+    totalNet                   Decimal         @default(0) @db.Decimal(12, 2)
+    totalEmployerContributions Decimal         @default(0) @db.Decimal(12, 2)
+    companyId                  String
+    createdBy                  String
+    createdAt                  DateTime        @default(now())
+    updatedAt                  DateTime        @updatedAt
+    payrollRuleSetId           String?
+    finalizedAt                DateTime?
+    finalizedBy                String?
+    paidAt                     DateTime?
+    paidBy                     String?
+    paymentDate                DateTime?
+    paymentMethod              String?
+    paymentReference           String?
+    company                    Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+    PayrollRuleSet             PayrollRuleSet? @relation(fields: [payrollRuleSetId], references: [id])
+    lines                      PayRunLine[]
+  
+    @@index([companyId])
+  }
+  
+> model PayRunLine {
+    id                         String          @id @default(uuid())
+    payRunId                   String
+    employeeId                 String
+>   regularHours               Decimal         @default(0) @db.Decimal(8, 2)
+>   overtimeHours              Decimal         @default(0) @db.Decimal(8, 2)
+    grossPay                   Decimal         @default(0) @db.Decimal(10, 2)
+    cppEmployee                Decimal         @default(0) @db.Decimal(10, 2)
+    cpp2Employee               Decimal         @default(0) @db.Decimal(10, 2)
+    eiEmployee                 Decimal         @default(0) @db.Decimal(10, 2)
+    cppEmployer                Decimal         @default(0) @db.Decimal(10, 2)
+    cpp2Employer               Decimal         @default(0) @db.Decimal(10, 2)
+    eiEmployer                 Decimal         @default(0) @db.Decimal(10, 2)
+    totalEmployerContributions Decimal         @default(0) @db.Decimal(10, 2)
+    federalTax                 Decimal         @default(0) @db.Decimal(10, 2)
+    provincialTax              Decimal         @default(0) @db.Decimal(10, 2)
+    totalDeductions            Decimal         @default(0) @db.Decimal(10, 2)
+    netPay                     Decimal         @default(0) @db.Decimal(10, 2)
+    createdAt                  DateTime        @default(now())
+    ruleSetId                  String?
+    employee                   Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+    payRun                     PayRun          @relation(fields: [payRunId], references: [id], onDelete: Cascade)
+    ruleSet                    PayrollRuleSet? @relation(fields: [ruleSetId], references: [id])
+  
+    @@index([payRunId])
+    @@index([employeeId])
+    @@index([ruleSetId])
+  }
+  
+  model T4Slip {
+    id                      String    @id @default(uuid())
+    year                    Int
+    employeeId              String
+    companyId               String
+    employmentIncome        Decimal   @default(0) @db.Decimal(12, 2)
+    cppContributions        Decimal   @default(0) @db.Decimal(10, 2)
+    eiPremiums              Decimal   @default(0) @db.Decimal(10, 2)
+    incomeTaxDeducted       Decimal   @default(0) @db.Decimal(10, 2)
+    cpp2Contributions       Decimal   @default(0) @db.Decimal(10, 2)
+    unionDues               Decimal   @default(0) @db.Decimal(10, 2)
+    pensionAdjustment       Decimal   @default(0) @db.Decimal(10, 2)
+    taxableBenefits         Decimal   @default(0) @db.Decimal(10, 2)
+    otherCompensation       Decimal   @default(0) @db.Decimal(10, 2)
+    cppPensionableEarnings  Decimal   @default(0) @db.Decimal(12, 2)
+    eiInsurableEarnings     Decimal   @default(0) @db.Decimal(12, 2)
+    cpp2PensionableEarnings Decimal   @default(0) @db.Decimal(12, 2)
+    status                  T4Status  @default(DRAFT)
+    xmlData                 String?
+    pdfPath                 String?
+    filedAt                 DateTime?
+    createdAt               DateTime  @default(now())
+>   regularHours   Decimal  @default(0) @db.Decimal(8, 2)
+>   overtimeHours  Decimal  @default(0) @db.Decimal(8, 2)
+    notes          String?
+    createdAt      DateTime @default(now())
+    updatedAt      DateTime @updatedAt
+    employee       Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  
+    @@unique([employeeId, payPeriodStart, payPeriodEnd])
+    @@index([employeeId])
+    @@index([payPeriodStart, payPeriodEnd])
+  }
+  
+  model PayrollRuleSet {
+    id                     String       @id @default(uuid())
+    name                   String
+    version                String
+    effectiveFrom          DateTime
+    effectiveTo            DateTime?
+    province               String       @default("BC")
+    cppRate                Decimal      @db.Decimal(8, 6)
+    cppExemption           Decimal      @db.Decimal(12, 2)
+    cppMaximumPensionable  Decimal      @db.Decimal(12, 2)
+    cppMaximumEmployee     Decimal      @db.Decimal(12, 2)
+    cpp2Rate               Decimal      @db.Decimal(8, 6)
+    cpp2MaximumPensionable Decimal      @db.Decimal(12, 2)
+    cpp2MaximumEmployee    Decimal      @db.Decimal(12, 2)
+    eiRate                 Decimal      @db.Decimal(8, 6)
+    eiMaximumInsurable     Decimal      @db.Decimal(12, 2)
+    eiMaximumEmployee      Decimal      @db.Decimal(12, 2)
+    federalBasicAmount     Decimal      @db.Decimal(12, 2)
+    provincialBasicAmount  Decimal      @db.Decimal(12, 2)
+    federalTaxBrackets     Json
+    provincialTaxBrackets  Json
+    source                 String?
+    isActive               Boolean      @default(true)
+    createdAt              DateTime     @default(now())
+    updatedAt              DateTime     @updatedAt
+    payRuns                PayRun[]
+    PayRunLine             PayRunLine[]
+  
+    @@unique([version, province])
+    @@index([province, effectiveFrom])
+  }
+  
+  model CompanyPayPeriod {
+    id        String       @id @default(uuid())
+    companyId String
+
+

@@ -1,0 +1,97 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const bcrypt = require('bcrypt');
+if (!process.env.TEST_DATABASE_URL || !new URL(process.env.TEST_DATABASE_URL).pathname.startsWith('/payroll_test')) throw new Error('Use a disposable payroll_test database');
+process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;process.env.JWT_SECRET='employee-test-secret-not-for-production-123456';process.env.NODE_ENV='test';
+require('reflect-metadata');
+const { NestFactory } = require('@nestjs/core');
+const { AppModule } = require('../dist/app.module');
+const { configureApp } = require('../dist/setup');
+const { PrismaService } = require('../dist/prisma.service');
+let app,db,base,org,otherOrg,company,otherCompany,employee,otherEmployee,admin,staff,self,staffMembership,selfMembership,ownLine,otherLine,draftLine;
+const marker=randomUUID();
+async function request(path,method='GET',body,auth=admin,expected=200) {
+  const response=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(auth?{Authorization:`Bearer ${auth}`}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  const data=await response.json().catch(()=>null);assert.equal(response.status,expected,`${method} ${path}: ${JSON.stringify(data)}`);return data;
+}
+before(async()=> {
+  app=await NestFactory.create(AppModule,{logger:false});configureApp(app);await app.listen(0,'127.0.0.1');base=(await app.getUrl())+'/api';db=app.get(PrismaService);
+  org=await db.organization.create({data:{name:'Payslip test',slug:`payslip-${marker}`}});
+  otherOrg=await db.organization.create({data:{name:'Other payslip test',slug:`other-payslip-${marker}`}});
+  const owner=await db.user.create({data:{organizationId:org.id,email:`owner-payslip-${marker}@example.test`,passwordHash:await bcrypt.hash('OwnerPassword123!',12),firstName:'Workspace',lastName:'Admin',role:'ADMIN'}});
+  admin=(await request('/auth/login','POST',{email:owner.email,password:'OwnerPassword123!'},null)).accessToken;
+  company=await request('/companies','POST',{name:'Payslip company',province:'BC'},admin,201);
+  otherCompany=await request('/companies','POST',{name:'Other company',province:'BC'},admin,201);
+  const profile={companyId:company.id,sin:'900000001',firstName:'Ava',lastName:'Employee',province:'BC',hireDate:new Date('2024-01-01'),payType:'HOURLY',payFrequency:'BI_WEEKLY',hourlyRate:25};
+  employee=await db.employee.create({data:{...profile,employeeNumber:'EMP-001'}});
+  otherEmployee=await db.employee.create({data:{...profile,firstName:'Other',employeeNumber:'EMP-002'}});
+  const member=await request(`/companies/${company.id}/members`,'POST',{firstName:'Workspace',lastName:'Clerk',email:`staff-payslip-${marker}@example.test`,role:'PAYROLL_CLERK',temporaryPassword:'TemporaryPassword123!'},admin,201);staffMembership=member.id;
+  const first=await request('/auth/login','POST',{email:member.email,password:'TemporaryPassword123!'},null);
+  staff=(await request('/auth/change-password','POST',{currentPassword:'TemporaryPassword123!',newPassword:'ChangedPassword123!'},first.accessToken,201)).accessToken;
+  const common={companyId:company.id,createdBy:owner.id,frequency:'BI_WEEKLY',payPeriodStart:new Date('2026-01-01'),payPeriodEnd:new Date('2026-01-14'),payDate:new Date('2026-01-15')};
+  const snapshot={companyName:company.name,companyAddress:'BC',employeeName:'Ava Employee',employeeNumber:'EMP-001',province:'BC',payType:'HOURLY',hourlyRate:'25'};
+  const current=await db.payRun.create({data:{...common,name:'Published fixture',status:'PAID',lines:{create:[{employeeId:employee.id,payslipSnapshot:snapshot,regularHours:80,grossPay:2000,netPay:1600,totalDeductions:400},{employeeId:otherEmployee.id,grossPay:2000,netPay:1600}]}},include:{lines:true}});
+  ownLine=current.lines.find(l=>l.employeeId===employee.id);otherLine=current.lines.find(l=>l.employeeId===otherEmployee.id);
+  await db.payRun.create({data:{...common,name:'Past-year fixture',payDate:new Date('2025-01-15'),status:'FINALIZED',lines:{create:{employeeId:employee.id,grossPay:1000,netPay:800,totalDeductions:200}}}});
+  const draft=await db.payRun.create({data:{...common,name:'Unpublished fixture',status:'DRAFT',lines:{create:{employeeId:employee.id}}},include:{lines:true}});draftLine=draft.lines[0];
+});
+after(async()=>{if(db)await db.organization.deleteMany({where:{id:{in:[org?.id,otherOrg?.id].filter(Boolean)}}});if(app)await app.close();});
+test('employee payslip publication, tenant isolation, admin grants and PDFs',async t=>{
+  await t.test('only admins provision a login linked to the correct employee',async()=>{
+    const body={employeeId:employee.id,email:`employee-payslip-${marker}@example.test`,temporaryPassword:'EmployeePassword123!'};
+    await request(`/companies/${company.id}/members/employee-access`,'POST',body,staff,403);
+    await request(`/companies/${otherCompany.id}/members/employee-access`,'POST',body,admin,404);
+    const result=await request(`/companies/${company.id}/members/employee-access`,'POST',body,admin,201);assert.equal(result.mustChangePassword,true);
+    await request(`/companies/${company.id}/members/employee-access`,'POST',{...body,email:`duplicate-${marker}@example.test`},admin,400);
+    const first=await request('/auth/login','POST',{email:body.email,password:body.temporaryPassword},null);
+    await request('/pay-stubs','GET',undefined,first.accessToken,403);
+    const changed=await request('/auth/change-password','POST',{currentPassword:body.temporaryPassword,newPassword:'EmployeeChanged123!'},first.accessToken,201);self=changed.accessToken;assert.equal(changed.user.role,'EMPLOYEE_SELF_SERVICE');
+    const access=await request(`/companies/${company.id}/members/employee-access`);selfMembership=access.find(e=>e.id===employee.id).login.membershipId;
+  });
+  await t.test('employees see their published history across years and no other employee data',async()=>{
+    for(const path of ['/companies',`/employees/${employee.id}`,`/pay-runs/${ownLine.payRunId}`,`/companies/${company.id}/members`])await request(path,'GET',undefined,self,403);
+    const access=await request('/pay-stubs/access','GET',undefined,self);assert.equal(access.mode,'employee');assert.equal(access.allowed,true);
+    const list=await request('/pay-stubs','GET',undefined,self);assert.equal(list.total,2);assert(list.items.every(s=>s.employee.employeeNumber==='EMP-001'));assert.deepEqual(list.years,[2026,2025]);
+    assert.equal((await request('/pay-stubs?year=2025&pageSize=1','GET',undefined,self)).items.length,1);
+    assert.equal((await request('/pay-stubs?search=Ava%20Employee','GET',undefined,self)).total,2);
+    assert.equal((await request(`/pay-stubs?payRunId=${ownLine.payRunId}`,'GET',undefined,self)).total,1);
+    await request('/pay-stubs?page=0','GET',undefined,self,400);await request(`/pay-stubs?employeeId=${otherEmployee.id}`,'GET',undefined,self,400);
+    await request(`/pay-stubs?companyId=${otherCompany.id}`,'GET',undefined,self,403);
+    for(const suffix of ['', '/details','/pdf'])await request(`/pay-stubs/${otherLine.id}${suffix}`,'GET',undefined,self,403);
+    await request(`/pay-stubs/${draftLine.id}/pdf`,'GET',undefined,self,404);
+    await db.payRun.update({where:{id:draftLine.payRunId},data:{status:'CALCULATED'}});await request(`/pay-stubs/${draftLine.id}`,'GET',undefined,self,404);
+    const foreign=await db.company.create({data:{organizationId:otherOrg.id,name:'Foreign company',province:'BC'}});
+    const foreignEmployee=await db.employee.create({data:{companyId:foreign.id,employeeNumber:'FOREIGN',sin:'900000019',firstName:'Foreign',lastName:'Employee',province:'BC',hireDate:new Date('2024-01-01'),payType:'HOURLY',payFrequency:'BI_WEEKLY'}});
+    const foreignRun=await db.payRun.create({data:{companyId:foreign.id,createdBy:'fixture',name:'Foreign',status:'PAID',payPeriodStart:new Date('2026-01-01'),payPeriodEnd:new Date('2026-01-14'),payDate:new Date('2026-01-15'),frequency:'BI_WEEKLY',lines:{create:{employeeId:foreignEmployee.id}}},include:{lines:true}});
+    await request(`/pay-stubs/${foreignRun.lines[0].id}/details`,'GET',undefined,self,403);await request(`/pay-stubs/${foreignRun.lines[0].id}/pdf`,'GET',undefined,admin,403);
+  });
+  await t.test('published snapshots remain stable, former employees retain authorized access, PDF is private',async()=>{
+    await db.employee.update({where:{id:employee.id},data:{firstName:'Changed',hourlyRate:999,isActive:false,terminationDate:new Date('2026-01-14')}});
+    const detail=await request(`/pay-stubs/${ownLine.id}/details`,'GET',undefined,self);assert.equal(detail.employee.name,'Ava Employee');assert.equal(Number(detail.employee.hourlyRate),25);assert.equal(detail.employee.sin,undefined);assert.equal(detail.employee.userId,undefined);
+    const pdf=await fetch(base+`/pay-stubs/${ownLine.id}/pdf?disposition=inline`,{headers:{Authorization:`Bearer ${self}`}});
+    assert.equal(pdf.status,200);assert.equal(pdf.headers.get('content-type'),'application/pdf');assert.equal(pdf.headers.get('cache-control'),'no-store');assert.match(pdf.headers.get('content-disposition'),/^inline; filename="payslip-2026-01-15-/);const data=Buffer.from(await pdf.arrayBuffer());assert.equal(data.subarray(0,4).toString(),'%PDF');require('node:fs').writeFileSync('/tmp/engrave-payslip-test.pdf',data);
+    await request(`/pay-stubs/${ownLine.id}/pdf?disposition=bad`,'GET',undefined,self,400);
+  });
+  await t.test('only admins grant staff access and revocations take effect on the existing token',async()=>{
+    assert.equal((await request('/pay-stubs/access','GET',undefined,staff)).allowed,false);
+    await request('/pay-stubs','GET',undefined,staff,403);await request(`/pay-stubs/${ownLine.id}/details`,'GET',undefined,staff,403);
+    await request(`/pay-runs/${ownLine.payRunId}`,'GET',undefined,staff,403);
+    assert.equal((await request(`/pay-runs?companyId=${company.id}`,'GET',undefined,staff)).find(r=>r.id===ownLine.payRunId).lines.length,0);
+    await request(`/companies/${company.id}/members/${staffMembership}`,'PATCH',{canViewPayslips:true},staff,403);
+    await db.companyMembership.update({where:{id:staffMembership},data:{canManageRoles:true}});
+    await request(`/companies/${company.id}/members/${staffMembership}`,'PATCH',{canViewPayslips:true},staff,403);
+    await request(`/companies/${company.id}/members/${staffMembership}`,'PATCH',{canViewPayslips:true});
+    assert.equal((await request('/pay-stubs','GET',undefined,staff)).total,3);await request(`/pay-stubs/${ownLine.id}/details`,'GET',undefined,staff);
+    const download=await fetch(base+`/pay-stubs/${ownLine.id}/pdf`,{headers:{Authorization:`Bearer ${staff}`}});assert.equal(download.status,200);assert.match(download.headers.get('content-disposition'),/^attachment;/);await download.arrayBuffer();
+    await request(`/pay-stubs?companyId=${otherCompany.id}`,'GET',undefined,staff,403);
+    await request(`/companies/${company.id}/members/${staffMembership}`,'PATCH',{canViewPayslips:false});await request(`/pay-stubs/${ownLine.id}/pdf`,'GET',undefined,staff,403);
+    await request(`/companies/${company.id}/members/${selfMembership}`,'PATCH',{canViewPayslips:true},admin,400);
+    await request(`/companies/${company.id}/members/${selfMembership}`,'PATCH',{role:'PAYROLL_CLERK'},admin,400);
+    await request(`/companies/${company.id}/members/${selfMembership}`,'PATCH',{isActive:false});await request(`/pay-stubs/${ownLine.id}/details`,'GET',undefined,self,403);
+    await request(`/companies/${company.id}/members/${selfMembership}`,'PATCH',{isActive:true});await request(`/pay-stubs/${ownLine.id}/details`,'GET',undefined,self);
+    await db.company.update({where:{id:company.id},data:{isActive:false}});await request(`/pay-stubs/${ownLine.id}/pdf`,'GET',undefined,self,403);
+    await db.company.update({where:{id:company.id},data:{isActive:true}});
+    const linked=await db.employee.findUnique({where:{id:employee.id}});await db.user.update({where:{id:linked.userId},data:{isActive:false}});await request('/pay-stubs','GET',undefined,self,401);
+  });
+});

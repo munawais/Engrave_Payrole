@@ -1,0 +1,1166 @@
+﻿
+  src\company\company.service.ts:31:
+  src\company\company.service.ts:32:  async findAll(organizationId: string, userId: string) {
+  src\company\company.service.ts:33:    // Load user's active company memberships
+> src\company\company.service.ts:34:    const memberships = await this.prisma.companyMembership.findMany({
+  src\company\company.service.ts:35:      where: {
+  src\company\company.service.ts:36:        userId,
+  src\company\company.service.ts:37:        isActive: true,
+  src\company\company.service.ts:38:      },
+  src\company\company.service.ts:39:      select: {
+  src\company\company.service.ts:40:        companyId: true,
+  src\company\company.service.ts:41:      },
+  src\company\company.service.ts:42:    });
+  src\company\company.service.ts:48:      return [];
+  src\company\company.service.ts:49:    }
+  src\company\company.service.ts:50:
+> src\company\company.service.ts:51:    return this.prisma.company.findMany({
+  src\company\company.service.ts:52:      where: {
+  src\company\company.service.ts:53:        id: { in: companyIds },
+  src\company\company.service.ts:54:        organizationId,
+  src\company\company.service.ts:55:        isActive: true,
+  src\company\company.service.ts:56:      },
+  src\company\company.service.ts:57:      orderBy: { createdAt: 'desc' },
+  src\company\company.service.ts:58:    });
+  src\company\company.service.ts:59:  }
+  src\company-membership\company-membership.service.ts:128:      throw new ForbiddenException('You do not have access 
+to this company');
+  src\company-membership\company-membership.service.ts:129:    }
+  src\company-membership\company-membership.service.ts:130:
+> src\company-membership\company-membership.service.ts:131:    const members = await 
+this.prisma.companyMembership.findMany({
+  src\company-membership\company-membership.service.ts:132:      where: {
+  src\company-membership\company-membership.service.ts:133:        companyId,
+  src\company-membership\company-membership.service.ts:134:        isActive: true,
+  src\company-membership\company-membership.service.ts:135:      },
+  src\company-membership\company-membership.service.ts:136:      include: {
+  src\company-membership\company-membership.service.ts:137:        user: {
+  src\company-membership\company-membership.service.ts:138:          select: {
+  src\company-membership\company-membership.service.ts:139:            id: true,
+  src\employee\b4 serviceemployee.service.ts:31:  async findAllByCompany(organizationId: string, companyId: string) {
+  src\employee\b4 serviceemployee.service.ts:32:    await this.verifyCompanyAccess(organizationId, companyId);
+  src\employee\b4 serviceemployee.service.ts:33:
+> src\employee\b4 serviceemployee.service.ts:34:    return prisma.employee.findMany({
+  src\employee\b4 serviceemployee.service.ts:35:      where: { companyId, isActive: true },
+  src\employee\b4 serviceemployee.service.ts:36:      orderBy: { createdAt: 'desc' },
+  src\employee\b4 serviceemployee.service.ts:37:    });
+  src\employee\b4 serviceemployee.service.ts:38:  }
+  src\employee\b4 serviceemployee.service.ts:39:
+  src\employee\b4 serviceemployee.service.ts:40:  async findAllByCompanyIncludingInactive(organizationId: string, 
+companyId: string) {
+  src\employee\b4 serviceemployee.service.ts:41:    await this.verifyCompanyAccess(organizationId, companyId);
+  src\employee\b4 serviceemployee.service.ts:42:
+> src\employee\b4 serviceemployee.service.ts:43:    return prisma.employee.findMany({
+  src\employee\b4 serviceemployee.service.ts:44:      where: { companyId },
+  src\employee\b4 serviceemployee.service.ts:45:      orderBy: { createdAt: 'desc' },
+  src\employee\b4 serviceemployee.service.ts:46:    });
+  src\employee\b4 serviceemployee.service.ts:47:  }
+  src\employee\b4 serviceemployee.service.ts:48:
+  src\employee\b4 serviceemployee.service.ts:49:  async findOne(organizationId: string, id: string) {
+  src\employee\b4 serviceemployee.service.ts:50:    const employee = await prisma.employee.findUnique({ where: { id } 
+});
+  src\employee\b4 serviceemployee.service.ts:51:
+  src\employee\backup.employee.service.ts:33:  async findAllByCompany(organizationId: string, companyId: string) {
+  src\employee\backup.employee.service.ts:34:    await this.verifyCompanyAccess(organizationId, companyId);
+  src\employee\backup.employee.service.ts:35:
+> src\employee\backup.employee.service.ts:36:    return prisma.employee.findMany({
+  src\employee\backup.employee.service.ts:37:      where: { companyId, isActive: true },
+  src\employee\backup.employee.service.ts:38:      orderBy: { createdAt: 'desc' },
+  src\employee\backup.employee.service.ts:39:    });
+  src\employee\backup.employee.service.ts:40:  }
+  src\employee\backup.employee.service.ts:41:
+  src\employee\backup.employee.service.ts:42:  async findOne(organizationId: string, id: string) {
+  src\employee\backup.employee.service.ts:43:    const employee = await prisma.employee.findUnique({ where: { id } });
+  src\employee\backup.employee.service.ts:44:
+  src\employee\employee.service.terminationbackup.ts:31:  async findAllByCompany(organizationId: string, companyId: 
+string) {
+  src\employee\employee.service.terminationbackup.ts:32:    await this.verifyCompanyAccess(organizationId, companyId);
+  src\employee\employee.service.terminationbackup.ts:33:
+> src\employee\employee.service.terminationbackup.ts:34:    return prisma.employee.findMany({
+  src\employee\employee.service.terminationbackup.ts:35:      where: { companyId, isActive: true },
+  src\employee\employee.service.terminationbackup.ts:36:      orderBy: { createdAt: 'desc' },
+  src\employee\employee.service.terminationbackup.ts:37:    });
+  src\employee\employee.service.terminationbackup.ts:38:  }
+  src\employee\employee.service.terminationbackup.ts:39:
+  src\employee\employee.service.terminationbackup.ts:40:  async findAllByCompanyIncludingInactive(organizationId: 
+string, companyId: string) {
+  src\employee\employee.service.terminationbackup.ts:41:    await this.verifyCompanyAccess(organizationId, companyId);
+  src\employee\employee.service.terminationbackup.ts:42:
+> src\employee\employee.service.terminationbackup.ts:43:    return prisma.employee.findMany({
+  src\employee\employee.service.terminationbackup.ts:44:      where: { companyId },
+  src\employee\employee.service.terminationbackup.ts:45:      orderBy: { createdAt: 'desc' },
+  src\employee\employee.service.terminationbackup.ts:46:    });
+  src\employee\employee.service.terminationbackup.ts:47:  }
+  src\employee\employee.service.terminationbackup.ts:48:
+  src\employee\employee.service.terminationbackup.ts:49:  async findOne(organizationId: string, id: string) {
+  src\employee\employee.service.terminationbackup.ts:50:    const employee = await prisma.employee.findUnique({ where: 
+{ id } });
+  src\employee\employee.service.terminationbackup.ts:51:
+  src\employee\employee.service.ts:20:
+  src\employee\employee.service.ts:21:  async findAllByCompany(organizationId: string, companyId: string) {
+  src\employee\employee.service.ts:22:    await this.verifyCompanyAccess(organizationId, companyId);
+> src\employee\employee.service.ts:23:    return prisma.employee.findMany({ where: { companyId, isActive: true }, 
+orderBy: { createdAt: 'desc' } });
+  src\employee\employee.service.ts:24:  }
+  src\employee\employee.service.ts:25:
+  src\employee\employee.service.ts:26:  async findAllByCompanyIncludingInactive(organizationId: string, companyId: 
+string) {
+  src\employee\employee.service.ts:27:    await this.verifyCompanyAccess(organizationId, companyId);
+> src\employee\employee.service.ts:28:    return prisma.employee.findMany({ where: { companyId }, orderBy: { 
+createdAt: 'desc' } });
+  src\employee\employee.service.ts:29:  }
+  src\employee\employee.service.ts:30:
+  src\employee\employee.service.ts:31:  async findOne(organizationId: string, id: string) {
+  src\employee\employee.service.ts:32:    const employee = await prisma.employee.findUnique({ where: { id } });
+  src\employee\employee.service.ts:33:    if (!employee) throw new NotFoundException('Employee not found');
+  src\employee\employee.service.ts:34:    await this.verifyCompanyAccess(organizationId, employee.companyId);
+  src\employee\employee.service.ts:35:    return employee;
+  src\employee\employee.service.ts:36:  }
+  src\pay-period-hours\pay-period-hours.service.ts:37:  }
+  src\pay-period-hours\pay-period-hours.service.ts:38:
+  src\pay-period-hours\pay-period-hours.service.ts:39:  async findAll(organizationId: string, employeeId?: string) {
+> src\pay-period-hours\pay-period-hours.service.ts:40:    return prisma.payPeriodHours.findMany({
+  src\pay-period-hours\pay-period-hours.service.ts:41:      where: employeeId ? { employeeId, employee: { company: { 
+organizationId } } } : { employee: { company: { organizationId } } },
+  src\pay-period-hours\pay-period-hours.service.ts:42:      include: { employee: true },
+  src\pay-period-hours\pay-period-hours.service.ts:43:      orderBy: [{ payPeriodStart: 'desc' }, { createdAt: 'desc' 
+}],
+  src\pay-period-hours\pay-period-hours.service.ts:44:    });
+  src\pay-period-hours\pay-period-hours.service.ts:45:  }
+  src\pay-period-hours\pay-period-hours.service.ts:46:
+  src\pay-period-hours\pay-period-hours.service.ts:47:  async update(organizationId: string, id: string, dto: 
+UpdatePayPeriodHoursDto) {
+  src\pay-period-hours\pay-period-hours.service.ts:48:    const existing = await prisma.payPeriodHours.findUnique({ 
+where: { id }, include: { employee: { include: { company: true } } } });
+  src\pay-stub\pay-stub.controller.ts:25:    fileStream.pipe(res);
+  src\pay-stub\pay-stub.controller.ts:26:  }
+  src\pay-stub\pay-stub.controller.ts:27:
+> src\pay-stub\pay-stub.controller.ts:28:  @Get(':payRunLineId')
+> src\pay-stub\pay-stub.controller.ts:29:  async generatePayStub(@Request() req, @Param('payRunLineId') payRunLineId: 
+string) {
+> src\pay-stub\pay-stub.controller.ts:30:    return this.payStubService.generatePayStub(payRunLineId, 
+req.user.organizationId);
+  src\pay-stub\pay-stub.controller.ts:31:  }
+  src\pay-stub\pay-stub.controller.ts:32:}
+  src\pay-stub\pay-stub.service.ts:15:  /**
+  src\pay-stub\pay-stub.service.ts:16:   * Generate PDF pay stub for a pay run line
+  src\pay-stub\pay-stub.service.ts:17:   */
+> src\pay-stub\pay-stub.service.ts:18:  async generatePayStub(payRunLineId: string, organizationId: string) {
+> src\pay-stub\pay-stub.service.ts:19:    const payRunLine = await this.prisma.payRunLine.findUnique({
+> src\pay-stub\pay-stub.service.ts:20:      where: { id: payRunLineId },
+  src\pay-stub\pay-stub.service.ts:21:      include: {
+  src\pay-stub\pay-stub.service.ts:22:        employee: true,
+> src\pay-stub\pay-stub.service.ts:23:        payRun: {
+  src\pay-stub\pay-stub.service.ts:24:          include: {
+  src\pay-stub\pay-stub.service.ts:25:            company: true,
+  src\pay-stub\pay-stub.service.ts:26:          },
+  src\pay-stub\pay-stub.service.ts:27:        },
+  src\pay-stub\pay-stub.service.ts:28:      },
+  src\pay-stub\pay-stub.service.ts:29:    });
+  src\pay-stub\pay-stub.service.ts:30:
+> src\pay-stub\pay-stub.service.ts:31:    if (!payRunLine) {
+  src\pay-stub\pay-stub.service.ts:32:      throw new NotFoundException('Pay run line not found');
+  src\pay-stub\pay-stub.service.ts:33:    }
+  src\pay-stub\pay-stub.service.ts:34:
+> src\pay-stub\pay-stub.service.ts:35:    if (payRunLine.payRun.company.organizationId !== organizationId) {
+  src\pay-stub\pay-stub.service.ts:36:      throw new ForbiddenException('You do not have access to this pay stub');
+  src\pay-stub\pay-stub.service.ts:37:    }
+  src\pay-stub\pay-stub.service.ts:38:
+  src\pay-stub\pay-stub.service.ts:39:    // Get hourly rate from employee
+> src\pay-stub\pay-stub.service.ts:40:    const hourlyRate = Number(payRunLine.employee.hourlyRate || 0);
+  src\pay-stub\pay-stub.service.ts:41:
+  src\pay-stub\pay-stub.service.ts:42:    // Create PDF
+  src\pay-stub\pay-stub.service.ts:43:    const doc = new PDFDocument({
+  src\pay-stub\pay-stub.service.ts:44:      size: 'LETTER',
+  src\pay-stub\pay-stub.service.ts:45:      margins: {
+  src\pay-stub\pay-stub.service.ts:46:        top: 50,
+  src\pay-stub\pay-stub.service.ts:47:        bottom: 50,
+  src\pay-stub\pay-stub.service.ts:48:        left: 50,
+  src\pay-stub\pay-stub.service.ts:51:    });
+  src\pay-stub\pay-stub.service.ts:52:
+  src\pay-stub\pay-stub.service.ts:53:    // Generate file path
+> src\pay-stub\pay-stub.service.ts:54:    const fileName = 
+`paystub-${payRunLine.employee.employeeNumber}-${Date.now()}.pdf`;
+  src\pay-stub\pay-stub.service.ts:55:    const filePath = path.join(process.cwd(), 'temp', fileName);
+  src\pay-stub\pay-stub.service.ts:56:
+  src\pay-stub\pay-stub.service.ts:57:    // Ensure temp directory exists
+  src\pay-stub\pay-stub.service.ts:58:    if (!fs.existsSync(path.join(process.cwd(), 'temp'))) {
+  src\pay-stub\pay-stub.service.ts:59:      fs.mkdirSync(path.join(process.cwd(), 'temp'), { recursive: true });
+  src\pay-stub\pay-stub.service.ts:60:    }
+  src\pay-stub\pay-stub.service.ts:61:
+  src\pay-stub\pay-stub.service.ts:62:    const stream = fs.createWriteStream(filePath);
+  src\pay-stub\pay-stub.service.ts:73:    doc
+  src\pay-stub\pay-stub.service.ts:74:      .fontSize(12)
+  src\pay-stub\pay-stub.service.ts:75:      .font('Helvetica-Bold')
+> src\pay-stub\pay-stub.service.ts:76:      .text(payRunLine.payRun.company.name);
+  src\pay-stub\pay-stub.service.ts:77:    
+> src\pay-stub\pay-stub.service.ts:78:    if (payRunLine.payRun.company.craPayrollAccount) {
+  src\pay-stub\pay-stub.service.ts:79:      doc
+  src\pay-stub\pay-stub.service.ts:80:        .fontSize(10)
+  src\pay-stub\pay-stub.service.ts:81:        .font('Helvetica')
+> src\pay-stub\pay-stub.service.ts:82:        .text(`CRA Payroll Account: 
+${payRunLine.payRun.company.craPayrollAccount}`);
+  src\pay-stub\pay-stub.service.ts:83:    }
+  src\pay-stub\pay-stub.service.ts:84:    
+  src\pay-stub\pay-stub.service.ts:85:    doc.moveDown(1);
+  src\pay-stub\pay-stub.service.ts:86:
+  src\pay-stub\pay-stub.service.ts:87:    // Employee Info
+  src\pay-stub\pay-stub.service.ts:88:    doc
+  src\pay-stub\pay-stub.service.ts:89:      .fontSize(12)
+  src\pay-stub\pay-stub.service.ts:90:      .font('Helvetica-Bold')
+  src\pay-stub\pay-stub.service.ts:93:    doc
+  src\pay-stub\pay-stub.service.ts:94:      .fontSize(10)
+  src\pay-stub\pay-stub.service.ts:95:      .font('Helvetica')
+> src\pay-stub\pay-stub.service.ts:96:      .text(`${payRunLine.employee.firstName} ${payRunLine.employee.lastName}`)
+> src\pay-stub\pay-stub.service.ts:97:      .text(`Employee Number: ${payRunLine.employee.employeeNumber}`)
+> src\pay-stub\pay-stub.service.ts:98:      .text(`SIN: ${payRunLine.employee.sin}`)
+> src\pay-stub\pay-stub.service.ts:99:      .text(`Province: ${payRunLine.employee.province}`);
+  src\pay-stub\pay-stub.service.ts:100:    
+  src\pay-stub\pay-stub.service.ts:101:    doc.moveDown(1);
+  src\pay-stub\pay-stub.service.ts:102:
+  src\pay-stub\pay-stub.service.ts:103:    // Pay Period Info
+  src\pay-stub\pay-stub.service.ts:104:    doc
+  src\pay-stub\pay-stub.service.ts:105:      .fontSize(12)
+  src\pay-stub\pay-stub.service.ts:106:      .font('Helvetica-Bold')
+  src\pay-stub\pay-stub.service.ts:107:      .text('Pay Period Information');
+  src\pay-stub\pay-stub.service.ts:109:    doc
+  src\pay-stub\pay-stub.service.ts:110:      .fontSize(10)
+  src\pay-stub\pay-stub.service.ts:111:      .font('Helvetica')
+> src\pay-stub\pay-stub.service.ts:112:      .text(`Pay Period: ${new 
+Date(payRunLine.payRun.payPeriodStart).toLocaleDateString()} - ${new 
+Date(payRunLine.payRun.payPeriodEnd).toLocaleDateString()}`)
+> src\pay-stub\pay-stub.service.ts:113:      .text(`Pay Date: ${new 
+Date(payRunLine.payRun.payDate).toLocaleDateString()}`)
+> src\pay-stub\pay-stub.service.ts:114:      .text(`Pay Frequency: ${payRunLine.payRun.frequency}`);
+  src\pay-stub\pay-stub.service.ts:115:    
+  src\pay-stub\pay-stub.service.ts:116:    doc.moveDown(1);
+  src\pay-stub\pay-stub.service.ts:117:
+  src\pay-stub\pay-stub.service.ts:118:    // Earnings Section
+  src\pay-stub\pay-stub.service.ts:119:    doc
+  src\pay-stub\pay-stub.service.ts:120:      .fontSize(12)
+  src\pay-stub\pay-stub.service.ts:121:      .font('Helvetica-Bold')
+  src\pay-stub\pay-stub.service.ts:122:      .text('Earnings');
+  src\pay-stub\pay-stub.service.ts:124:    doc
+  src\pay-stub\pay-stub.service.ts:125:      .fontSize(10)
+  src\pay-stub\pay-stub.service.ts:126:      .font('Helvetica')
+> src\pay-stub\pay-stub.service.ts:127:      .text(`Regular Hours: ${Number(payRunLine.regularHours).toFixed(2)}`)
+  src\pay-stub\pay-stub.service.ts:128:      .text(`Hourly Rate: $${hourlyRate.toFixed(2)}`)
+> src\pay-stub\pay-stub.service.ts:129:      .text(`Gross Pay: $${Number(payRunLine.grossPay).toFixed(2)}`);
+  src\pay-stub\pay-stub.service.ts:130:    
+  src\pay-stub\pay-stub.service.ts:131:    doc.moveDown(1);
+  src\pay-stub\pay-stub.service.ts:132:
+  src\pay-stub\pay-stub.service.ts:133:    // Deductions Section
+  src\pay-stub\pay-stub.service.ts:134:    doc
+  src\pay-stub\pay-stub.service.ts:135:      .fontSize(12)
+  src\pay-stub\pay-stub.service.ts:136:      .font('Helvetica-Bold')
+  src\pay-stub\pay-stub.service.ts:137:      .text('Deductions');
+  src\pay-stub\pay-stub.service.ts:139:    doc
+  src\pay-stub\pay-stub.service.ts:140:      .fontSize(10)
+  src\pay-stub\pay-stub.service.ts:141:      .font('Helvetica')
+> src\pay-stub\pay-stub.service.ts:142:      .text(`CPP (Employee): $${Number(payRunLine.cppEmployee).toFixed(2)}`)
+> src\pay-stub\pay-stub.service.ts:143:      .text(`CPP2 (Employee): $${Number(payRunLine.cpp2Employee).toFixed(2)}`)
+> src\pay-stub\pay-stub.service.ts:144:      .text(`EI (Employee): $${Number(payRunLine.eiEmployee).toFixed(2)}`)
+> src\pay-stub\pay-stub.service.ts:145:      .text(`Federal Tax: $${Number(payRunLine.federalTax).toFixed(2)}`)
+> src\pay-stub\pay-stub.service.ts:146:      .text(`Provincial Tax: $${Number(payRunLine.provincialTax).toFixed(2)}`)
+> src\pay-stub\pay-stub.service.ts:147:      .text(`Total Deductions: 
+$${Number(payRunLine.totalDeductions).toFixed(2)}`);
+  src\pay-stub\pay-stub.service.ts:148:    
+  src\pay-stub\pay-stub.service.ts:149:    doc.moveDown(1);
+  src\pay-stub\pay-stub.service.ts:150:
+  src\pay-stub\pay-stub.service.ts:151:    // Net Pay
+  src\pay-stub\pay-stub.service.ts:152:    doc
+  src\pay-stub\pay-stub.service.ts:153:      .fontSize(14)
+  src\pay-stub\pay-stub.service.ts:154:      .font('Helvetica-Bold')
+> src\pay-stub\pay-stub.service.ts:155:      .text(`Net Pay: $${Number(payRunLine.netPay).toFixed(2)}`);
+  src\pay-stub\pay-stub.service.ts:156:    
+  src\pay-stub\pay-stub.service.ts:157:    doc.moveDown(1);
+  src\pay-stub\pay-stub.service.ts:158:
+  src\pay-stub\pay-stub.service.ts:159:    // Employer Contributions (for reference)
+  src\pay-stub\pay-stub.service.ts:160:    doc
+  src\pay-stub\pay-stub.service.ts:161:      .fontSize(10)
+  src\pay-stub\pay-stub.service.ts:162:      .font('Helvetica-Bold')
+  src\pay-stub\pay-stub.service.ts:163:      .text('Employer Contributions (for reference only)');
+  src\pay-stub\pay-stub.service.ts:165:    doc
+  src\pay-stub\pay-stub.service.ts:166:      .fontSize(9)
+  src\pay-stub\pay-stub.service.ts:167:      .font('Helvetica')
+> src\pay-stub\pay-stub.service.ts:168:      .text(`CPP (Employer): $${Number(payRunLine.cppEmployer).toFixed(2)}`)
+> src\pay-stub\pay-stub.service.ts:169:      .text(`CPP2 (Employer): $${Number(payRunLine.cpp2Employer).toFixed(2)}`)
+> src\pay-stub\pay-stub.service.ts:170:      .text(`EI (Employer): $${Number(payRunLine.eiEmployer).toFixed(2)}`)
+> src\pay-stub\pay-stub.service.ts:171:      .text(`Total Employer Contributions: 
+$${Number(payRunLine.totalEmployerContributions).toFixed(2)}`);
+  src\pay-stub\pay-stub.service.ts:172:    
+  src\pay-stub\pay-stub.service.ts:173:    doc.moveDown(2);
+  src\pay-stub\pay-stub.service.ts:174:
+  src\pay-stub\pay-stub.service.ts:175:    // Footer
+  src\pay-stub\pay-stub.service.ts:176:    doc
+  src\pay-stub\pay-stub.service.ts:177:      .fontSize(8)
+  src\pay-stub\pay-stub.service.ts:178:      .font('Helvetica-Oblique')
+  src\pay-stub\pay-stub.service.ts:179:      .text('This is an official pay stub. Please retain for your records.', { 
+align: 'center' });
+  src\pay-stub\pay-stub.service.ts:189:    return {
+  src\pay-stub\pay-stub.service.ts:190:      fileName,
+  src\pay-stub\pay-stub.service.ts:191:      filePath,
+> src\pay-stub\pay-stub.service.ts:192:      payRunLineId: payRunLine.id,
+> src\pay-stub\pay-stub.service.ts:193:      employeeName: `${payRunLine.employee.firstName} 
+${payRunLine.employee.lastName}`,
+> src\pay-stub\pay-stub.service.ts:194:      payPeriod: `${new 
+Date(payRunLine.payRun.payPeriodStart).toLocaleDateString()} - ${new 
+Date(payRunLine.payRun.payPeriodEnd).toLocaleDateString()}`,
+> src\pay-stub\pay-stub.service.ts:195:      grossPay: Number(payRunLine.grossPay),
+> src\pay-stub\pay-stub.service.ts:196:      netPay: Number(payRunLine.netPay),
+  src\pay-stub\pay-stub.service.ts:197:    };
+  src\pay-stub\pay-stub.service.ts:198:  }
+  src\pay-stub\pay-stub.service.ts:199:}
+  src\payroll\dto\create-payrun.dto.ts:15:  MONTHLY = 'MONTHLY',
+  src\payroll\dto\create-payrun.dto.ts:16:}
+  src\payroll\dto\create-payrun.dto.ts:17:
+> src\payroll\dto\create-payrun.dto.ts:18:export class CreatePayRunDto {
+  src\payroll\dto\create-payrun.dto.ts:19:  @IsUUID()
+  src\payroll\dto\create-payrun.dto.ts:20:  companyId: string;
+  src\payroll\dto\create-payrun.dto.ts:21:
+  src\payroll\dto\create-payrun.dto.ts:22:  @IsString()
+  src\payroll\dto\create-payrun.dto.ts:23:  name: string;
+  src\payroll\dto\create-payrun.dto.ts:24:
+  src\payroll\dto\create-payrun.dto.ts:25:  @IsDateString()
+  src\payroll\dto\create-payrun.dto.ts:26:  payPeriodStart: string;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:10:  PayrollCalculationService,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:11:  PayrollCalculationRules,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:12:} from './payroll-calculation.service';
+> src\payroll\payroll-service-ruleset-response-fixed.ts:13:import { CreatePayRunDto } from './dto/create-payrun.dto';
+  src\payroll\payroll-service-ruleset-response-fixed.ts:14:import { PayrollRulesService } from 
+'../payroll-rules/payroll-rules.service';
+  src\payroll\payroll-service-ruleset-response-fixed.ts:15:
+  src\payroll\payroll-service-ruleset-response-fixed.ts:16:@Injectable()
+  src\payroll\payroll-service-ruleset-response-fixed.ts:17:export class PayrollService {
+  src\payroll\payroll-service-ruleset-response-fixed.ts:18:  constructor(
+  src\payroll\payroll-service-ruleset-response-fixed.ts:19:    private readonly prisma: PrismaService,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:20:    private readonly calculationService: 
+PayrollCalculationService,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:21:    private readonly payrollRulesService: 
+PayrollRulesService,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:47:    if (periodTotal) {
+  src\payroll\payroll-service-ruleset-response-fixed.ts:48:      return { regularHours: 
+Number(periodTotal.regularHours), overtimeHours: Number(periodTotal.overtimeHours) };
+  src\payroll\payroll-service-ruleset-response-fixed.ts:49:    }
+> src\payroll\payroll-service-ruleset-response-fixed.ts:50:    const entries = await this.prisma.timeEntry.findMany({
+  src\payroll\payroll-service-ruleset-response-fixed.ts:51:      where: { employeeId, workDate: { gte: effectiveStart, 
+lte: end }, status: 'APPROVED' },
+  src\payroll\payroll-service-ruleset-response-fixed.ts:52:    });
+  src\payroll\payroll-service-ruleset-response-fixed.ts:53:    return {
+  src\payroll\payroll-service-ruleset-response-fixed.ts:54:      regularHours: entries.reduce((sum, entry) => sum + 
+Number(entry.regularHours), 0),
+  src\payroll\payroll-service-ruleset-response-fixed.ts:55:      overtimeHours: entries.reduce((sum, entry) => sum + 
+Number(entry.overtimeHours), 0),
+  src\payroll\payroll-service-ruleset-response-fixed.ts:56:    };
+  src\payroll\payroll-service-ruleset-response-fixed.ts:57:  }
+  src\payroll\payroll-service-ruleset-response-fixed.ts:58:
+> src\payroll\payroll-service-ruleset-response-fixed.ts:59:  async create(dto: CreatePayRunDto, userId: string, 
+organizationId: string) {
+  src\payroll\payroll-service-ruleset-response-fixed.ts:60:    const company = await this.prisma.company.findUnique({ 
+where: { id: dto.companyId } });
+  src\payroll\payroll-service-ruleset-response-fixed.ts:61:    if (!company) throw new NotFoundException(`Company 
+${dto.companyId} not found`);
+  src\payroll\payroll-service-ruleset-response-fixed.ts:62:    if (company.organizationId !== organizationId) throw 
+new ForbiddenException('You do not have access to this company');
+  src\payroll\payroll-service-ruleset-response-fixed.ts:63:
+  src\payroll\payroll-service-ruleset-response-fixed.ts:64:    const start = new Date(dto.payPeriodStart);
+  src\payroll\payroll-service-ruleset-response-fixed.ts:65:    const end = new Date(dto.payPeriodEnd);
+  src\payroll\payroll-service-ruleset-response-fixed.ts:66:    const payDate = new Date(dto.payDate);
+  src\payroll\payroll-service-ruleset-response-fixed.ts:67:    if (Number.isNaN(start.getTime()) || 
+Number.isNaN(end.getTime()) || Number.isNaN(payDate.getTime()) || start > end || payDate < end) {
+  src\payroll\payroll-service-ruleset-response-fixed.ts:68:      throw new BadRequestException('Valid pay-period 
+start, end, and pay date are required.');
+  src\payroll\payroll-service-ruleset-response-fixed.ts:69:    }
+  src\payroll\payroll-service-ruleset-response-fixed.ts:70:
+> src\payroll\payroll-service-ruleset-response-fixed.ts:71:    const activeEmployees = await 
+this.prisma.employee.findMany({
+  src\payroll\payroll-service-ruleset-response-fixed.ts:72:      where: { companyId: dto.companyId, isActive: true, 
+terminationDate: null, hireDate: { lte: end } },
+  src\payroll\payroll-service-ruleset-response-fixed.ts:73:    });
+  src\payroll\payroll-service-ruleset-response-fixed.ts:74:    const selected = [...new Set(dto.employeeIds ?? [])];
+  src\payroll\payroll-service-ruleset-response-fixed.ts:75:    const employees = selected.length ? 
+activeEmployees.filter((e) => selected.includes(e.id)) : activeEmployees;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:76:    if (!employees.length) throw new 
+BadRequestException('At least one eligible employee must be included in the pay run.');
+  src\payroll\payroll-service-ruleset-response-fixed.ts:77:    if (selected.length && employees.length !== 
+selected.length) throw new BadRequestException('One or more selected employees do not belong to this company or are 
+inactive.');
+  src\payroll\payroll-service-ruleset-response-fixed.ts:78:
+> src\payroll\payroll-service-ruleset-response-fixed.ts:79:    const payRun = await this.prisma.payRun.create({
+  src\payroll\payroll-service-ruleset-response-fixed.ts:80:      data: {
+  src\payroll\payroll-service-ruleset-response-fixed.ts:81:        name: dto.name,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:82:        payPeriodStart: start,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:83:        payPeriodEnd: end,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:84:        payDate,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:85:        status: 'DRAFT',
+  src\payroll\payroll-service-ruleset-response-fixed.ts:86:        frequency: dto.frequency,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:87:        totalGross: 0,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:102:      const rules = await 
+this.payrollRulesService.getRulesForProvince(employee.province, start);
+  src\payroll\payroll-service-ruleset-response-fixed.ts:103:      const hours = await 
+this.getEmployeeHours(employee.id, start, end, employee.hireDate);
+  src\payroll\payroll-service-ruleset-response-fixed.ts:104:      const result = this.calculationService.calculate([{ 
+employee, ...hours }], dto.frequency, this.rulesConfig(rules))[0];
+> src\payroll\payroll-service-ruleset-response-fixed.ts:105:      await this.prisma.payRunLine.create({
+  src\payroll\payroll-service-ruleset-response-fixed.ts:106:        data: {
+> src\payroll\payroll-service-ruleset-response-fixed.ts:107:          payRunId: payRun.id,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:108:          employeeId: employee.id,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:109:          ruleSetId: rules.id,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:110:          regularHours: hours.regularHours,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:111:          overtimeHours: hours.overtimeHours,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:112:          ...result,
+  src\payroll\payroll-service-ruleset-response-fixed.ts:113:        },
+  src\payroll\payroll-service-ruleset-response-fixed.ts:114:      });
+  src\payroll\payroll-service-ruleset-response-fixed.ts:115:      totalGross += result.grossPay;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:118:      totalEmployerContributions += 
+result.totalEmployerContributions;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:119:    }
+  src\payroll\payroll-service-ruleset-response-fixed.ts:120:
+> src\payroll\payroll-service-ruleset-response-fixed.ts:121:    await this.prisma.payRun.update({ where: { id: 
+payRun.id }, data: { totalGross, totalDeductions, totalNet, totalEmployerContributions } });
+> src\payroll\payroll-service-ruleset-response-fixed.ts:122:    return this.getPayRunWithLines(payRun.id, 
+organizationId);
+  src\payroll\payroll-service-ruleset-response-fixed.ts:123:  }
+  src\payroll\payroll-service-ruleset-response-fixed.ts:124:
+> src\payroll\payroll-service-ruleset-response-fixed.ts:125:  async calculate(payRunId: string, organizationId: 
+string) {
+> src\payroll\payroll-service-ruleset-response-fixed.ts:126:    const payRun = await this.prisma.payRun.findUnique({ 
+where: { id: payRunId }, include: { lines: { include: { employee: true, ruleSet: true } } } });
+> src\payroll\payroll-service-ruleset-response-fixed.ts:127:    if (!payRun) throw new NotFoundException(`PayRun 
+${payRunId} not found`);
+> src\payroll\payroll-service-ruleset-response-fixed.ts:128:    await this.assertCompanyAccess(payRun.companyId, 
+organizationId);
+  src\payroll\payroll-service-ruleset-response-fixed.ts:129:
+  src\payroll\payroll-service-ruleset-response-fixed.ts:130:    let totalGross = 0;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:131:    let totalDeductions = 0;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:132:    let totalNet = 0;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:133:    let totalEmployerContributions = 0;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:134:
+> src\payroll\payroll-service-ruleset-response-fixed.ts:135:    for (const line of payRun.lines) {
+> src\payroll\payroll-service-ruleset-response-fixed.ts:136:      const rules = line.ruleSet ?? await 
+this.payrollRulesService.getRulesForProvince(line.employee.province, payRun.payPeriodStart);
+> src\payroll\payroll-service-ruleset-response-fixed.ts:137:      const hours = await 
+this.getEmployeeHours(line.employeeId, payRun.payPeriodStart, payRun.payPeriodEnd, line.employee.hireDate);
+> src\payroll\payroll-service-ruleset-response-fixed.ts:138:      const result = this.calculationService.calculate([{ 
+employee: line.employee, ...hours }], payRun.frequency, this.rulesConfig(rules))[0];
+> src\payroll\payroll-service-ruleset-response-fixed.ts:139:      await this.prisma.payRunLine.update({ where: { id: 
+line.id }, data: { ruleSetId: rules.id, regularHours: hours.regularHours, overtimeHours: hours.overtimeHours, 
+...result } });
+  src\payroll\payroll-service-ruleset-response-fixed.ts:140:      totalGross += result.grossPay;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:141:      totalDeductions += result.totalDeductions;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:142:      totalNet += result.netPay;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:143:      totalEmployerContributions += 
+result.totalEmployerContributions;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:144:    }
+  src\payroll\payroll-service-ruleset-response-fixed.ts:145:
+> src\payroll\payroll-service-ruleset-response-fixed.ts:146:    await this.prisma.payRun.update({ where: { id: 
+payRunId }, data: { status: 'CALCULATED', totalGross, totalDeductions, totalNet, totalEmployerContributions } });
+> src\payroll\payroll-service-ruleset-response-fixed.ts:147:    return this.getPayRunWithLines(payRunId, 
+organizationId);
+  src\payroll\payroll-service-ruleset-response-fixed.ts:148:  }
+  src\payroll\payroll-service-ruleset-response-fixed.ts:149:
+  src\payroll\payroll-service-ruleset-response-fixed.ts:150:  async findAll(organizationId: string) {
+> src\payroll\payroll-service-ruleset-response-fixed.ts:151:    const companies = await this.prisma.company.findMany({ 
+where: { organizationId }, select: { id: true } });
+> src\payroll\payroll-service-ruleset-response-fixed.ts:152:    return this.prisma.payRun.findMany({ where: { 
+companyId: { in: companies.map((company) => company.id) } }, include: { company: true, lines: { include: { employee: 
+true, ruleSet: true } } }, orderBy: { payDate: 'desc' } });
+  src\payroll\payroll-service-ruleset-response-fixed.ts:153:  }
+  src\payroll\payroll-service-ruleset-response-fixed.ts:154:
+  src\payroll\payroll-service-ruleset-response-fixed.ts:155:  async findOne(organizationId: string, id: string) {
+> src\payroll\payroll-service-ruleset-response-fixed.ts:156:    return this.getPayRunWithLines(id, organizationId);
+  src\payroll\payroll-service-ruleset-response-fixed.ts:157:  }
+  src\payroll\payroll-service-ruleset-response-fixed.ts:158:
+  src\payroll\payroll-service-ruleset-response-fixed.ts:159:  private async assertCompanyAccess(companyId: string, 
+organizationId: string) {
+  src\payroll\payroll-service-ruleset-response-fixed.ts:160:    const company = await this.prisma.company.findUnique({ 
+where: { id: companyId } });
+  src\payroll\payroll-service-ruleset-response-fixed.ts:161:    if (!company || company.organizationId !== 
+organizationId) throw new ForbiddenException('You do not have access to this company');
+  src\payroll\payroll-service-ruleset-response-fixed.ts:162:  }
+  src\payroll\payroll-service-ruleset-response-fixed.ts:163:
+> src\payroll\payroll-service-ruleset-response-fixed.ts:164:  private async getPayRunWithLines(id: string, 
+organizationId: string) {
+> src\payroll\payroll-service-ruleset-response-fixed.ts:165:    const payRun = await this.prisma.payRun.findUnique({ 
+where: { id }, include: { company: true, lines: { include: { employee: true, ruleSet: true } } } });
+> src\payroll\payroll-service-ruleset-response-fixed.ts:166:    if (!payRun) throw new NotFoundException(`PayRun ${id} 
+not found`);
+> src\payroll\payroll-service-ruleset-response-fixed.ts:167:    await this.assertCompanyAccess(payRun.companyId, 
+organizationId);
+> src\payroll\payroll-service-ruleset-response-fixed.ts:168:    return payRun;
+  src\payroll\payroll-service-ruleset-response-fixed.ts:169:  }
+  src\payroll\payroll-service-ruleset-response-fixed.ts:170:}
+  src\payroll\payroll.controller.ts:12:  UseGuards,
+  src\payroll\payroll.controller.ts:13:} from '@nestjs/common';
+  src\payroll\payroll.controller.ts:14:import { PayrollService } from './payroll.service';
+> src\payroll\payroll.controller.ts:15:import { CreatePayRunDto } from './dto/create-payrun.dto';
+  src\payroll\payroll.controller.ts:16:import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+  src\payroll\payroll.controller.ts:17:
+> src\payroll\payroll.controller.ts:18:@Controller('pay-runs')
+  src\payroll\payroll.controller.ts:19:@UseGuards(JwtAuthGuard)
+  src\payroll\payroll.controller.ts:20:export class PayrollController {
+  src\payroll\payroll.controller.ts:21:  constructor(private readonly payrollService: PayrollService) {}
+  src\payroll\payroll.controller.ts:22:
+  src\payroll\payroll.controller.ts:23:  @Post()
+  src\payroll\payroll.controller.ts:24:  @HttpCode(HttpStatus.CREATED)
+> src\payroll\payroll.controller.ts:25:  create(@Request() req: any, @Body() dto: CreatePayRunDto) {
+  src\payroll\payroll.controller.ts:26:    return this.payrollService.create(
+  src\payroll\payroll.controller.ts:27:      dto,
+  src\payroll\payroll.controller.ts:28:      req.user.id,
+  src\payroll\payroll.controller.ts:29:      req.user.organizationId,
+  src\payroll\payroll.controller.ts:30:    );
+  src\payroll\payroll.controller.ts:31:  }
+  src\payroll\payroll.controller.ts:32:
+  src\payroll\payroll.controller.ts:33:  @Get()
+  src\payroll\payroll.service.ts:10:  PayrollCalculationService,
+  src\payroll\payroll.service.ts:11:  PayrollCalculationRules,
+  src\payroll\payroll.service.ts:12:} from './payroll-calculation.service';
+> src\payroll\payroll.service.ts:13:import { CreatePayRunDto } from './dto/create-payrun.dto';
+  src\payroll\payroll.service.ts:14:import { PayrollRulesService } from '../payroll-rules/payroll-rules.service';
+  src\payroll\payroll.service.ts:15:
+  src\payroll\payroll.service.ts:16:@Injectable()
+  src\payroll\payroll.service.ts:17:export class PayrollService {
+  src\payroll\payroll.service.ts:18:  constructor(
+  src\payroll\payroll.service.ts:19:    private readonly prisma: PrismaService,
+  src\payroll\payroll.service.ts:20:    private readonly calculationService: PayrollCalculationService,
+  src\payroll\payroll.service.ts:21:    private readonly payrollRulesService: PayrollRulesService,
+  src\payroll\payroll.service.ts:47:    if (periodTotal) {
+  src\payroll\payroll.service.ts:48:      return { regularHours: Number(periodTotal.regularHours), overtimeHours: 
+Number(periodTotal.overtimeHours) };
+  src\payroll\payroll.service.ts:49:    }
+> src\payroll\payroll.service.ts:50:    const entries = await this.prisma.timeEntry.findMany({
+  src\payroll\payroll.service.ts:51:      where: { employeeId, workDate: { gte: effectiveStart, lte: end }, status: 
+'APPROVED' },
+  src\payroll\payroll.service.ts:52:    });
+  src\payroll\payroll.service.ts:53:    return {
+  src\payroll\payroll.service.ts:54:      regularHours: entries.reduce((sum, entry) => sum + 
+Number(entry.regularHours), 0),
+  src\payroll\payroll.service.ts:55:      overtimeHours: entries.reduce((sum, entry) => sum + 
+Number(entry.overtimeHours), 0),
+  src\payroll\payroll.service.ts:56:    };
+  src\payroll\payroll.service.ts:57:  }
+  src\payroll\payroll.service.ts:58:
+> src\payroll\payroll.service.ts:59:  async create(dto: CreatePayRunDto, userId: string, organizationId: string) {
+  src\payroll\payroll.service.ts:60:    const company = await this.prisma.company.findUnique({ where: { id: 
+dto.companyId } });
+  src\payroll\payroll.service.ts:61:    if (!company) throw new NotFoundException(`Company ${dto.companyId} not 
+found`);
+  src\payroll\payroll.service.ts:62:    if (company.organizationId !== organizationId) throw new 
+ForbiddenException('You do not have access to this company');
+  src\payroll\payroll.service.ts:63:
+  src\payroll\payroll.service.ts:64:    const start = new Date(dto.payPeriodStart);
+  src\payroll\payroll.service.ts:65:    const end = new Date(dto.payPeriodEnd);
+  src\payroll\payroll.service.ts:66:    const payDate = new Date(dto.payDate);
+  src\payroll\payroll.service.ts:67:    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || 
+Number.isNaN(payDate.getTime()) || start > end || payDate < end) {
+  src\payroll\payroll.service.ts:68:      throw new BadRequestException('Valid pay-period start, end, and pay date are 
+required.');
+  src\payroll\payroll.service.ts:69:    }
+  src\payroll\payroll.service.ts:70:
+> src\payroll\payroll.service.ts:71:    const activeEmployees = await this.prisma.employee.findMany({
+  src\payroll\payroll.service.ts:72:      where: { companyId: dto.companyId, isActive: true, terminationDate: null, 
+hireDate: { lte: end } },
+  src\payroll\payroll.service.ts:73:    });
+  src\payroll\payroll.service.ts:74:    const selected = [...new Set(dto.employeeIds ?? [])];
+  src\payroll\payroll.service.ts:75:    const employees = selected.length ? activeEmployees.filter((e) => 
+selected.includes(e.id)) : activeEmployees;
+  src\payroll\payroll.service.ts:76:    if (!employees.length) throw new BadRequestException('At least one eligible 
+employee must be included in the pay run.');
+  src\payroll\payroll.service.ts:77:    if (selected.length && employees.length !== selected.length) throw new 
+BadRequestException('One or more selected employees do not belong to this company or are inactive.');
+  src\payroll\payroll.service.ts:78:
+> src\payroll\payroll.service.ts:79:    const payRun = await this.prisma.payRun.create({
+  src\payroll\payroll.service.ts:80:      data: {
+  src\payroll\payroll.service.ts:81:        name: dto.name,
+  src\payroll\payroll.service.ts:82:        payPeriodStart: start,
+  src\payroll\payroll.service.ts:83:        payPeriodEnd: end,
+  src\payroll\payroll.service.ts:84:        payDate,
+  src\payroll\payroll.service.ts:85:        status: 'DRAFT',
+  src\payroll\payroll.service.ts:86:        frequency: dto.frequency,
+  src\payroll\payroll.service.ts:87:        totalGross: 0,
+  src\payroll\payroll.service.ts:102:      const rules = await 
+this.payrollRulesService.getRulesForProvince(employee.province, start);
+  src\payroll\payroll.service.ts:103:      const hours = await this.getEmployeeHours(employee.id, start, end, 
+employee.hireDate);
+  src\payroll\payroll.service.ts:104:      const result = this.calculationService.calculate([{ employee, ...hours }], 
+dto.frequency, this.rulesConfig(rules))[0];
+> src\payroll\payroll.service.ts:105:      await this.prisma.payRunLine.create({
+  src\payroll\payroll.service.ts:106:        data: {
+> src\payroll\payroll.service.ts:107:          payRunId: payRun.id,
+  src\payroll\payroll.service.ts:108:          employeeId: employee.id,
+  src\payroll\payroll.service.ts:109:          ruleSetId: rules.id,
+  src\payroll\payroll.service.ts:110:          regularHours: hours.regularHours,
+  src\payroll\payroll.service.ts:111:          overtimeHours: hours.overtimeHours,
+  src\payroll\payroll.service.ts:112:          ...result,
+  src\payroll\payroll.service.ts:113:        },
+  src\payroll\payroll.service.ts:114:      });
+  src\payroll\payroll.service.ts:115:      totalGross += result.grossPay;
+  src\payroll\payroll.service.ts:118:      totalEmployerContributions += result.totalEmployerContributions;
+  src\payroll\payroll.service.ts:119:    }
+  src\payroll\payroll.service.ts:120:
+> src\payroll\payroll.service.ts:121:    await this.prisma.payRun.update({ where: { id: payRun.id }, data: { 
+totalGross, totalDeductions, totalNet, totalEmployerContributions } });
+> src\payroll\payroll.service.ts:122:    return this.getPayRunWithLines(payRun.id, organizationId);
+  src\payroll\payroll.service.ts:123:  }
+  src\payroll\payroll.service.ts:124:
+> src\payroll\payroll.service.ts:125:  async calculate(payRunId: string, organizationId: string) {
+> src\payroll\payroll.service.ts:126:    const payRun = await this.prisma.payRun.findUnique({ where: { id: payRunId }, 
+include: { lines: { include: { employee: true, ruleSet: true } } } });
+> src\payroll\payroll.service.ts:127:    if (!payRun) throw new NotFoundException(`PayRun ${payRunId} not found`);
+> src\payroll\payroll.service.ts:128:    await this.assertCompanyAccess(payRun.companyId, organizationId);
+  src\payroll\payroll.service.ts:129:
+  src\payroll\payroll.service.ts:130:    let totalGross = 0;
+  src\payroll\payroll.service.ts:131:    let totalDeductions = 0;
+  src\payroll\payroll.service.ts:132:    let totalNet = 0;
+  src\payroll\payroll.service.ts:133:    let totalEmployerContributions = 0;
+  src\payroll\payroll.service.ts:134:
+> src\payroll\payroll.service.ts:135:    for (const line of payRun.lines) {
+> src\payroll\payroll.service.ts:136:      const rules = line.ruleSet ?? await 
+this.payrollRulesService.getRulesForProvince(line.employee.province, payRun.payPeriodStart);
+> src\payroll\payroll.service.ts:137:      const hours = await this.getEmployeeHours(line.employeeId, 
+payRun.payPeriodStart, payRun.payPeriodEnd, line.employee.hireDate);
+> src\payroll\payroll.service.ts:138:      const result = this.calculationService.calculate([{ employee: 
+line.employee, ...hours }], payRun.frequency, this.rulesConfig(rules))[0];
+> src\payroll\payroll.service.ts:139:      await this.prisma.payRunLine.update({ where: { id: line.id }, data: { 
+ruleSetId: rules.id, regularHours: hours.regularHours, overtimeHours: hours.overtimeHours, ...result } });
+  src\payroll\payroll.service.ts:140:      totalGross += result.grossPay;
+  src\payroll\payroll.service.ts:141:      totalDeductions += result.totalDeductions;
+  src\payroll\payroll.service.ts:142:      totalNet += result.netPay;
+  src\payroll\payroll.service.ts:143:      totalEmployerContributions += result.totalEmployerContributions;
+  src\payroll\payroll.service.ts:144:    }
+  src\payroll\payroll.service.ts:145:
+> src\payroll\payroll.service.ts:146:    await this.prisma.payRun.update({ where: { id: payRunId }, data: { status: 
+'CALCULATED', totalGross, totalDeductions, totalNet, totalEmployerContributions } });
+> src\payroll\payroll.service.ts:147:    return this.getPayRunWithLines(payRunId, organizationId);
+  src\payroll\payroll.service.ts:148:  }
+  src\payroll\payroll.service.ts:149:
+  src\payroll\payroll.service.ts:150:  async findAll(organizationId: string) {
+> src\payroll\payroll.service.ts:151:    const companies = await this.prisma.company.findMany({ where: { 
+organizationId }, select: { id: true } });
+> src\payroll\payroll.service.ts:152:    return this.prisma.payRun.findMany({ where: { companyId: { in: 
+companies.map((company) => company.id) } }, include: { company: true, lines: { include: { employee: true, ruleSet: 
+true } } }, orderBy: { payDate: 'desc' } });
+  src\payroll\payroll.service.ts:153:  }
+  src\payroll\payroll.service.ts:154:
+  src\payroll\payroll.service.ts:155:  async findOne(organizationId: string, id: string) {
+> src\payroll\payroll.service.ts:156:    return this.getPayRunWithLines(id, organizationId);
+  src\payroll\payroll.service.ts:157:  }
+  src\payroll\payroll.service.ts:158:
+  src\payroll\payroll.service.ts:159:  private async assertCompanyAccess(companyId: string, organizationId: string) {
+  src\payroll\payroll.service.ts:160:    const company = await this.prisma.company.findUnique({ where: { id: companyId 
+} });
+  src\payroll\payroll.service.ts:161:    if (!company || company.organizationId !== organizationId) throw new 
+ForbiddenException('You do not have access to this company');
+  src\payroll\payroll.service.ts:162:  }
+  src\payroll\payroll.service.ts:163:
+> src\payroll\payroll.service.ts:164:  private async getPayRunWithLines(id: string, organizationId: string) {
+> src\payroll\payroll.service.ts:165:    const payRun = await this.prisma.payRun.findUnique({ where: { id }, include: 
+{ company: true, lines: { include: { employee: true, ruleSet: true } } } });
+> src\payroll\payroll.service.ts:166:    if (!payRun) throw new NotFoundException(`PayRun ${id} not found`);
+> src\payroll\payroll.service.ts:167:    await this.assertCompanyAccess(payRun.companyId, organizationId);
+> src\payroll\payroll.service.ts:168:    return payRun;
+  src\payroll\payroll.service.ts:169:  }
+  src\payroll\payroll.service.ts:170:
+> src\payroll\payroll.service.ts:171:async finalize(payRunId: string, userId: string, organizationId: string) {
+> src\payroll\payroll.service.ts:172:const payRun = await this.prisma.payRun.findUnique({
+> src\payroll\payroll.service.ts:173:where: { id: payRunId },
+  src\payroll\payroll.service.ts:174:include: { lines: { include: { employee: true, ruleSet: true } } },
+  src\payroll\payroll.service.ts:175:});
+  src\payroll\payroll.service.ts:176:
+> src\payroll\payroll.service.ts:177:if (!payRun) throw new NotFoundException(`PayRun ${payRunId} not found`);
+> src\payroll\payroll.service.ts:178:await this.assertCompanyAccess(payRun.companyId, organizationId);
+  src\payroll\payroll.service.ts:179:
+> src\payroll\payroll.service.ts:180:if (payRun.status !== 'CALCULATED') {
+  src\payroll\payroll.service.ts:181:throw new BadRequestException('Only a calculated pay run can be finalized.');
+  src\payroll\payroll.service.ts:182:}
+  src\payroll\payroll.service.ts:183:
+> src\payroll\payroll.service.ts:184:await this.prisma.payRun.update({
+> src\payroll\payroll.service.ts:185:where: { id: payRunId },
+  src\payroll\payroll.service.ts:186:data: {
+  src\payroll\payroll.service.ts:187:status: 'FINALIZED',
+  src\payroll\payroll.service.ts:188:finalizedAt: new Date(),
+  src\payroll\payroll.service.ts:189:finalizedBy: userId,
+  src\payroll\payroll.service.ts:190:},
+  src\payroll\payroll.service.ts:191:});
+  src\payroll\payroll.service.ts:192:
+> src\payroll\payroll.service.ts:193:return this.getPayRunWithLines(payRunId, organizationId);
+  src\payroll\payroll.service.ts:194:}
+> src\payroll\payroll.service.ts:195:async markPaid(payRunId: string, body: any, userId: string, organizationId: 
+string) {
+> src\payroll\payroll.service.ts:196:const payRun = await this.prisma.payRun.findUnique({ where: { id: payRunId } });
+> src\payroll\payroll.service.ts:197:if (!payRun) throw new NotFoundException(`PayRun ${payRunId} not found`);
+> src\payroll\payroll.service.ts:198:await this.assertCompanyAccess(payRun.companyId, organizationId);
+  src\payroll\payroll.service.ts:199:
+> src\payroll\payroll.service.ts:200:if (payRun.status !== 'FINALIZED') {
+  src\payroll\payroll.service.ts:201:throw new BadRequestException('Only a finalized pay run can be marked as paid.');
+  src\payroll\payroll.service.ts:202:}
+  src\payroll\payroll.service.ts:203:
+  src\payroll\payroll.service.ts:204:const paymentDate = body?.paymentDate ? new Date(body.paymentDate) : new Date();
+  src\payroll\payroll.service.ts:205:if (Number.isNaN(paymentDate.getTime())) {
+  src\payroll\payroll.service.ts:206:throw new BadRequestException('A valid payment date is required.');
+  src\payroll\payroll.service.ts:207:}
+  src\payroll\payroll.service.ts:208:
+  src\payroll\payroll.service.ts:209:const paymentMethod = String(body?.paymentMethod || 'TEST').trim().toUpperCase();
+  src\payroll\payroll.service.ts:210:const paymentReference = body?.paymentReference ? 
+String(body.paymentReference).trim() : null;
+  src\payroll\payroll.service.ts:211:
+> src\payroll\payroll.service.ts:212:await this.prisma.payRun.update({
+> src\payroll\payroll.service.ts:213:where: { id: payRunId },
+  src\payroll\payroll.service.ts:214:data: {
+  src\payroll\payroll.service.ts:215:status: 'PAID',
+  src\payroll\payroll.service.ts:216:paidAt: new Date(),
+  src\payroll\payroll.service.ts:217:paidBy: userId,
+  src\payroll\payroll.service.ts:218:paymentDate,
+  src\payroll\payroll.service.ts:219:paymentMethod,
+  src\payroll\payroll.service.ts:220:paymentReference,
+  src\payroll\payroll.service.ts:221:},
+  src\payroll\payroll.service.ts:222:});
+  src\payroll\payroll.service.ts:223:
+> src\payroll\payroll.service.ts:224:return this.getPayRunWithLines(payRunId, organizationId);
+  src\payroll\payroll.service.ts:225:}}
+  src\roe\backuproe.service.ts:35:    const fiftyTwoWeeksAgo = new Date(interruptionDateObj);
+  src\roe\backuproe.service.ts:36:    fiftyTwoWeeksAgo.setDate(fiftyTwoWeeksAgo.getDate() - 364);
+  src\roe\backuproe.service.ts:37:
+> src\roe\backuproe.service.ts:38:    const payRunLines = await this.prisma.payRunLine.findMany({
+  src\roe\backuproe.service.ts:39:      where: {
+  src\roe\backuproe.service.ts:40:        employeeId,
+> src\roe\backuproe.service.ts:41:        payRun: {
+  src\roe\backuproe.service.ts:42:          payPeriodStart: {
+  src\roe\backuproe.service.ts:43:            gte: fiftyTwoWeeksAgo,
+  src\roe\backuproe.service.ts:44:          },
+  src\roe\backuproe.service.ts:45:          payPeriodEnd: {
+  src\roe\backuproe.service.ts:46:            lte: interruptionDateObj,
+  src\roe\backuproe.service.ts:47:          },
+  src\roe\backuproe.service.ts:48:        },
+  src\roe\backuproe.service.ts:49:      },
+  src\roe\backuproe.service.ts:50:      include: {
+> src\roe\backuproe.service.ts:51:        payRun: true,
+  src\roe\backuproe.service.ts:52:      },
+  src\roe\backuproe.service.ts:53:      orderBy: {
+> src\roe\backuproe.service.ts:54:        payRun: {
+  src\roe\backuproe.service.ts:55:          payPeriodStart: 'asc',
+  src\roe\backuproe.service.ts:56:        },
+  src\roe\backuproe.service.ts:57:      },
+  src\roe\backuproe.service.ts:58:    });
+  src\roe\backuproe.service.ts:59:
+  src\roe\backuproe.service.ts:60:    let insurableEarnings = 0;
+  src\roe\backuproe.service.ts:61:    let insurableHours = 0;
+  src\roe\backuproe.service.ts:62:    const payPeriods = [];
+  src\roe\backuproe.service.ts:63:
+> src\roe\backuproe.service.ts:64:    for (const line of payRunLines) {
+  src\roe\backuproe.service.ts:65:      insurableEarnings += Number(line.grossPay);
+  src\roe\backuproe.service.ts:66:      insurableHours += Number(line.regularHours) + Number(line.overtimeHours);
+  src\roe\backuproe.service.ts:67:
+  src\roe\backuproe.service.ts:68:      payPeriods.push({
+> src\roe\backuproe.service.ts:69:        startDate: line.payRun.payPeriodStart,
+> src\roe\backuproe.service.ts:70:        endDate: line.payRun.payPeriodEnd,
+  src\roe\backuproe.service.ts:71:        insurableHours: Number(line.regularHours) + Number(line.overtimeHours),
+  src\roe\backuproe.service.ts:72:        insurableEarnings: Number(line.grossPay),
+  src\roe\backuproe.service.ts:73:      });
+  src\roe\backuproe.service.ts:74:    }
+  src\roe\backuproe.service.ts:75:
+  src\roe\backuproe.service.ts:76:    // Get first and last pay period dates
+> src\roe\backuproe.service.ts:77:    const firstPayPeriod = payRunLines[0]?.payRun;
+> src\roe\backuproe.service.ts:78:    const lastPayPeriod = payRunLines[payRunLines.length - 1]?.payRun;
+  src\roe\backuproe.service.ts:79:
+  src\roe\backuproe.service.ts:80:    const roe = await this.prisma.rOE.create({
+  src\roe\backuproe.service.ts:81:      data: {
+  src\roe\backuproe.service.ts:82:        referenceNumber,
+  src\roe\backuproe.service.ts:83:        employeeId,
+  src\roe\backuproe.service.ts:84:        companyId: employee.companyId,
+  src\roe\backuproe.service.ts:85:        issueDate: new Date(),
+  src\roe\backuproe.service.ts:86:        reasonForLeaving: reasonForLeaving as any,
+  src\roe\backuproe.service.ts:138:      throw new ForbiddenException('You do not have access to this company');
+  src\roe\backuproe.service.ts:139:    }
+  src\roe\backuproe.service.ts:140:
+> src\roe\backuproe.service.ts:141:    return this.prisma.rOE.findMany({
+  src\roe\backuproe.service.ts:142:      where: {
+  src\roe\backuproe.service.ts:143:        companyId,
+  src\roe\backuproe.service.ts:144:      },
+  src\roe\backuproe.service.ts:145:      include: {
+  src\roe\backuproe.service.ts:146:        employee: true,
+  src\roe\backuproe.service.ts:147:      },
+  src\roe\backuproe.service.ts:148:      orderBy: {
+  src\roe\backuproe.service.ts:149:        issueDate: 'desc',
+  src\roe\roe-service-clean-replacement.ts:79:    const startDate = new Date(interruptionDateObj);
+  src\roe\roe-service-clean-replacement.ts:80:    startDate.setDate(startDate.getDate() - 364);
+  src\roe\roe-service-clean-replacement.ts:81:
+> src\roe\roe-service-clean-replacement.ts:82:    const payRunLines = await this.prisma.payRunLine.findMany({
+  src\roe\roe-service-clean-replacement.ts:83:      where: {
+  src\roe\roe-service-clean-replacement.ts:84:        employeeId,
+> src\roe\roe-service-clean-replacement.ts:85:        payRun: {
+  src\roe\roe-service-clean-replacement.ts:86:          payPeriodStart: { gte: startDate },
+  src\roe\roe-service-clean-replacement.ts:87:          payPeriodEnd: { lte: interruptionDateObj },
+  src\roe\roe-service-clean-replacement.ts:88:        },
+  src\roe\roe-service-clean-replacement.ts:89:      },
+> src\roe\roe-service-clean-replacement.ts:90:      include: { payRun: true },
+> src\roe\roe-service-clean-replacement.ts:91:      orderBy: { payRun: { payPeriodStart: 'asc' } },
+  src\roe\roe-service-clean-replacement.ts:92:    });
+  src\roe\roe-service-clean-replacement.ts:93:
+> src\roe\roe-service-clean-replacement.ts:94:    const payPeriods = payRunLines.map((line) => ({
+> src\roe\roe-service-clean-replacement.ts:95:      startDate: line.payRun.payPeriodStart,
+> src\roe\roe-service-clean-replacement.ts:96:      endDate: line.payRun.payPeriodEnd,
+  src\roe\roe-service-clean-replacement.ts:97:      insurableHours:
+  src\roe\roe-service-clean-replacement.ts:98:        Number(line.regularHours) + Number(line.overtimeHours),
+  src\roe\roe-service-clean-replacement.ts:99:      insurableEarnings: Number(line.grossPay),
+  src\roe\roe-service-clean-replacement.ts:100:    }));
+  src\roe\roe-service-clean-replacement.ts:101:
+  src\roe\roe-service-clean-replacement.ts:102:    const insurableEarnings = payPeriods.reduce(
+  src\roe\roe-service-clean-replacement.ts:103:      (total, period) => total + period.insurableEarnings,
+  src\roe\roe-service-clean-replacement.ts:104:      0,
+  src\roe\roe-service-clean-replacement.ts:108:      0,
+  src\roe\roe-service-clean-replacement.ts:109:    );
+  src\roe\roe-service-clean-replacement.ts:110:
+> src\roe\roe-service-clean-replacement.ts:111:    const firstPayPeriod = payRunLines[0]?.payRun;
+> src\roe\roe-service-clean-replacement.ts:112:    const lastPayPeriod = payRunLines[payRunLines.length - 1]?.payRun;
+  src\roe\roe-service-clean-replacement.ts:113:
+  src\roe\roe-service-clean-replacement.ts:114:    return this.prisma.rOE.create({
+  src\roe\roe-service-clean-replacement.ts:115:      data: {
+  src\roe\roe-service-clean-replacement.ts:116:        referenceNumber: `ROE-${Date.now()}-${Math.random()
+  src\roe\roe-service-clean-replacement.ts:117:          .toString(36)
+  src\roe\roe-service-clean-replacement.ts:118:          .slice(2, 11)}`,
+  src\roe\roe-service-clean-replacement.ts:119:        employeeId,
+  src\roe\roe-service-clean-replacement.ts:120:        companyId: employee.companyId,
+  src\roe\roe-service-clean-replacement.ts:157:      throw new ForbiddenException('You do not have access to this 
+company');
+  src\roe\roe-service-clean-replacement.ts:158:    }
+  src\roe\roe-service-clean-replacement.ts:159:
+> src\roe\roe-service-clean-replacement.ts:160:    return this.prisma.rOE.findMany({
+  src\roe\roe-service-clean-replacement.ts:161:      where: { companyId },
+  src\roe\roe-service-clean-replacement.ts:162:      include: { employee: true },
+  src\roe\roe-service-clean-replacement.ts:163:      orderBy: { issueDate: 'desc' },
+  src\roe\roe-service-clean-replacement.ts:164:    });
+  src\roe\roe-service-clean-replacement.ts:165:  }
+  src\roe\roe-service-clean-replacement.ts:166:
+  src\roe\roe-service-clean-replacement.ts:167:  validateServiceCanadaXml(xml: string) {
+  src\roe\roe-service-clean-replacement.ts:168:    if (!xml || !xml.trim().startsWith('<?xml version=')) {
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:79:    const startDate = new 
+Date(interruptionDateObj);
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:80:    startDate.setDate(startDate.getDate() - 364);
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:81:
+> src\roe\roe.service.backup-before-integrity-20260829-214827.ts:82:    const payRunLines = await 
+this.prisma.payRunLine.findMany({
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:83:      where: {
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:84:        employeeId,
+> src\roe\roe.service.backup-before-integrity-20260829-214827.ts:85:        payRun: {
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:86:          payPeriodStart: { gte: startDate },
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:87:          payPeriodEnd: { lte: interruptionDateObj 
+},
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:88:        },
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:89:      },
+> src\roe\roe.service.backup-before-integrity-20260829-214827.ts:90:      include: { payRun: true },
+> src\roe\roe.service.backup-before-integrity-20260829-214827.ts:91:      orderBy: { payRun: { payPeriodStart: 'asc' } 
+},
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:92:    });
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:93:
+> src\roe\roe.service.backup-before-integrity-20260829-214827.ts:94:    const payPeriods = payRunLines.map((line) => ({
+> src\roe\roe.service.backup-before-integrity-20260829-214827.ts:95:      startDate: line.payRun.payPeriodStart,
+> src\roe\roe.service.backup-before-integrity-20260829-214827.ts:96:      endDate: line.payRun.payPeriodEnd,
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:97:      insurableHours:
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:98:        Number(line.regularHours) + 
+Number(line.overtimeHours),
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:99:      insurableEarnings: Number(line.grossPay),
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:100:    }));
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:101:
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:102:    const insurableEarnings = payPeriods.reduce(
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:103:      (total, period) => total + 
+period.insurableEarnings,
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:104:      0,
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:108:      0,
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:109:    );
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:110:
+> src\roe\roe.service.backup-before-integrity-20260829-214827.ts:111:    const firstPayPeriod = payRunLines[0]?.payRun;
+> src\roe\roe.service.backup-before-integrity-20260829-214827.ts:112:    const lastPayPeriod = 
+payRunLines[payRunLines.length - 1]?.payRun;
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:113:
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:114:    return this.prisma.rOE.create({
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:115:      data: {
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:116:        referenceNumber: 
+`ROE-${Date.now()}-${Math.random()
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:117:          .toString(36)
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:118:          .slice(2, 11)}`,
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:119:        employeeId,
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:120:        companyId: employee.companyId,
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:157:      throw new ForbiddenException('You do not 
+have access to this company');
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:158:    }
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:159:
+> src\roe\roe.service.backup-before-integrity-20260829-214827.ts:160:    return this.prisma.rOE.findMany({
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:161:      where: { companyId },
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:162:      include: { employee: true },
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:163:      orderBy: { issueDate: 'desc' },
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:164:    });
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:165:  }
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:166:
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:167:  validateServiceCanadaXml(xml: string) {
+  src\roe\roe.service.backup-before-integrity-20260829-214827.ts:168:    if (!xml || !xml.trim().startsWith('<?xml 
+version=')) {
+  src\roe\roe.service.ts:104:    const startDate = new Date(interruptionDateObj);
+  src\roe\roe.service.ts:105:    startDate.setUTCDate(startDate.getUTCDate() - 364);
+  src\roe\roe.service.ts:106:
+> src\roe\roe.service.ts:107:    const payRunLines = await this.prisma.payRunLine.findMany({
+  src\roe\roe.service.ts:108:      where: {
+  src\roe\roe.service.ts:109:        employeeId,
+> src\roe\roe.service.ts:110:        payRun: {
+  src\roe\roe.service.ts:111:          status: {
+  src\roe\roe.service.ts:112:            in: ['FINALIZED', 'PAID'],
+  src\roe\roe.service.ts:113:          },
+  src\roe\roe.service.ts:114:          payPeriodStart: {
+  src\roe\roe.service.ts:115:            gte: startDate,
+  src\roe\roe.service.ts:116:          },
+  src\roe\roe.service.ts:117:          payPeriodEnd: {
+  src\roe\roe.service.ts:118:            lte: interruptionDateObj,
+  src\roe\roe.service.ts:120:        },
+  src\roe\roe.service.ts:121:      },
+  src\roe\roe.service.ts:122:      include: {
+> src\roe\roe.service.ts:123:        payRun: true,
+  src\roe\roe.service.ts:124:      },
+  src\roe\roe.service.ts:125:      orderBy: {
+> src\roe\roe.service.ts:126:        payRun: {
+  src\roe\roe.service.ts:127:          payPeriodStart: 'asc',
+  src\roe\roe.service.ts:128:        },
+  src\roe\roe.service.ts:129:      },
+  src\roe\roe.service.ts:130:    });
+  src\roe\roe.service.ts:131:
+> src\roe\roe.service.ts:132:    const payPeriods = payRunLines.map((line) => ({
+> src\roe\roe.service.ts:133:      startDate: line.payRun.payPeriodStart,
+> src\roe\roe.service.ts:134:      endDate: line.payRun.payPeriodEnd,
+  src\roe\roe.service.ts:135:      insurableHours:
+  src\roe\roe.service.ts:136:        Number(line.regularHours) + Number(line.overtimeHours),
+  src\roe\roe.service.ts:137:      insurableEarnings: Number(line.grossPay),
+  src\roe\roe.service.ts:138:    }));
+  src\roe\roe.service.ts:139:
+  src\roe\roe.service.ts:140:    const insurableEarnings = payPeriods.reduce(
+  src\roe\roe.service.ts:141:      (total, period) => total + period.insurableEarnings,
+  src\roe\roe.service.ts:142:      0,
+  src\roe\roe.service.ts:147:      0,
+  src\roe\roe.service.ts:148:    );
+  src\roe\roe.service.ts:149:
+> src\roe\roe.service.ts:150:    const firstPayPeriod = payRunLines[0]?.payRun;
+> src\roe\roe.service.ts:151:    const lastPayPeriod = payRunLines[payRunLines.length - 1]?.payRun;
+  src\roe\roe.service.ts:152:
+  src\roe\roe.service.ts:153:    return this.prisma.rOE.create({
+  src\roe\roe.service.ts:154:      data: {
+  src\roe\roe.service.ts:155:        referenceNumber: `ROE-${Date.now()}-${Math.random()
+  src\roe\roe.service.ts:156:          .toString(36)
+  src\roe\roe.service.ts:157:          .slice(2, 11)}`,
+  src\roe\roe.service.ts:158:        employeeId,
+  src\roe\roe.service.ts:159:        companyId: employee.companyId,
+  src\roe\roe.service.ts:205:      throw new ForbiddenException('You do not have access to this company');
+  src\roe\roe.service.ts:206:    }
+  src\roe\roe.service.ts:207:
+> src\roe\roe.service.ts:208:    return this.prisma.rOE.findMany({
+  src\roe\roe.service.ts:209:      where: { companyId },
+  src\roe\roe.service.ts:210:      include: {
+  src\roe\roe.service.ts:211:        employee: true,
+  src\roe\roe.service.ts:212:      },
+  src\roe\roe.service.ts:213:      orderBy: {
+  src\roe\roe.service.ts:214:        issueDate: 'desc',
+  src\roe\roe.service.ts:215:      },
+  src\roe\roe.service.ts:216:    });
+  src\roe\roe.serviceb4servicecode.ts:14:
+  src\roe\roe.serviceb4servicecode.ts:15:    const startDate = new Date(interruptionDateObj);
+  src\roe\roe.serviceb4servicecode.ts:16:    startDate.setDate(startDate.getDate() - 364);
+> src\roe\roe.serviceb4servicecode.ts:17:    const payRunLines = await this.prisma.payRunLine.findMany({ where: { 
+employeeId, payRun: { payPeriodStart: { gte: startDate }, payPeriodEnd: { lte: interruptionDateObj } } }, include: { 
+payRun: true }, orderBy: { payRun: { payPeriodStart: 'asc' } } });
+> src\roe\roe.serviceb4servicecode.ts:18:    const insurableEarnings = payRunLines.reduce((total, line) => total + 
+Number(line.grossPay), 0);
+> src\roe\roe.serviceb4servicecode.ts:19:    const insurableHours = payRunLines.reduce((total, line) => total + 
+Number(line.regularHours) + Number(line.overtimeHours), 0);
+> src\roe\roe.serviceb4servicecode.ts:20:    const payPeriods = payRunLines.map((line) => ({ startDate: 
+line.payRun.payPeriodStart, endDate: line.payRun.payPeriodEnd, insurableHours: Number(line.regularHours) + 
+Number(line.overtimeHours), insurableEarnings: Number(line.grossPay) }));
+> src\roe\roe.serviceb4servicecode.ts:21:    const first = payRunLines[0]?.payRun;
+> src\roe\roe.serviceb4servicecode.ts:22:    const last = payRunLines[payRunLines.length - 1]?.payRun;
+  src\roe\roe.serviceb4servicecode.ts:23:
+  src\roe\roe.serviceb4servicecode.ts:24:    return this.prisma.rOE.create({ data: { referenceNumber: 
+`ROE-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`, employeeId, companyId: employee.companyId, issueDate: 
+new Date(), reasonForLeaving: reasonForLeaving as any, interruptionDate: interruptionDateObj, insurableEarnings, 
+insurableHours, payPeriods, firstPayPeriodStart: first?.payPeriodStart, firstPayPeriodEnd: first?.payPeriodEnd, 
+lastPayPeriodStart: last?.payPeriodStart, lastPayPeriodEnd: last?.payPeriodEnd, status: 'DRAFT' }, include: { 
+employee: true, company: true } });
+  src\roe\roe.serviceb4servicecode.ts:25:  }
+  src\roe\roe.serviceb4servicecode.ts:26:
+  src\roe\roe.serviceb4servicecode.ts:27:  async getROE(roeId: string, organizationId: string) {
+  src\roe\roe.serviceb4servicecode.ts:28:    const roe = await this.prisma.rOE.findUnique({ where: { id: roeId }, 
+include: { employee: true, company: true } });
+  src\roe\roe.serviceb4servicecode.ts:29:    if (!roe) throw new NotFoundException('ROE not found');
+  src\roe\roe.serviceb4servicecode.ts:30:    if (roe.company.organizationId !== organizationId) throw new 
+ForbiddenException('You do not have access to this ROE');
+  src\roe\roe.serviceb4servicecode.ts:34:  async getROEsByCompany(companyId: string, organizationId: string) {
+  src\roe\roe.serviceb4servicecode.ts:35:    const company = await this.prisma.company.findUnique({ where: { id: 
+companyId } });
+  src\roe\roe.serviceb4servicecode.ts:36:    if (!company || company.organizationId !== organizationId) throw new 
+ForbiddenException('You do not have access to this company');
+> src\roe\roe.serviceb4servicecode.ts:37:    return this.prisma.rOE.findMany({ where: { companyId }, include: { 
+employee: true }, orderBy: { issueDate: 'desc' } });
+  src\roe\roe.serviceb4servicecode.ts:38:  }
+  src\roe\roe.serviceb4servicecode.ts:39:
+  src\roe\roe.serviceb4servicecode.ts:40:  generateServiceCanadaXml(roe: any) {
+  src\roe\roe.serviceb4servicecode.ts:41:    return `<?xml version="1.0" encoding="UTF-8"?>\n<ROE>\n  
+<ReferenceNumber>${roe.referenceNumber}</ReferenceNumber>\n  <SIN>${roe.employee.sin}</SIN>\n  
+<EmployeeName>${roe.employee.firstName} ${roe.employee.lastName}</EmployeeName>\n  
+<ReasonForLeaving>${roe.reasonForLeaving}</ReasonForLeaving>\n  
+<InterruptionDate>${roe.interruptionDate.toISOString()}</InterruptionDate>\n  
+<InsurableEarnings>${Number(roe.insurableEarnings).toFixed(2)}</InsurableEarnings>\n  
+<InsurableHours>${Number(roe.insurableHours).toFixed(2)}</InsurableHours>\n  <VacationPay>${Number(roe.vacationPay || 
+0).toFixed(2)}</VacationPay>\n  <PayrollAccount>${roe.company.craPayrollAccount || ''}</PayrollAccount>\n  
+<IssueDate>${roe.issueDate.toISOString()}</IssueDate>\n</ROE>`;
+  src\roe\roe.serviceb4servicecode.ts:42:  }
+  src\roe\roe.serviceb4servicecode.ts:43:}
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:23:    }
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:24:
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:25:    // Get all active employees for this company
+> src\T4\t4.service.backup-before-integrity-20260829-214827.ts:26:    const employees = await 
+this.prisma.employee.findMany({
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:27:      where: {
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:28:        companyId,
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:29:        isActive: true,
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:30:      },
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:31:    });
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:32:
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:33:    const t4Slips = [];
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:34:
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:54:    }
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:55:
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:56:    // Get all pay runs for this employee in the 
+given year
+> src\T4\t4.service.backup-before-integrity-20260829-214827.ts:57:    const payRunLines = await 
+this.prisma.payRunLine.findMany({
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:58:      where: {
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:59:        employeeId,
+> src\T4\t4.service.backup-before-integrity-20260829-214827.ts:60:        payRun: {
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:61:          payPeriodStart: {
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:62:            gte: new Date(`${year}-01-01`),
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:63:          },
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:64:          payPeriodEnd: {
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:65:            lte: new Date(`${year}-12-31`),
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:66:          },
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:67:        },
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:68:      },
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:69:      include: {
+> src\T4\t4.service.backup-before-integrity-20260829-214827.ts:70:        payRun: true,
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:71:      },
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:72:    });
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:73:
+> src\T4\t4.service.backup-before-integrity-20260829-214827.ts:74:    if (payRunLines.length === 0) {
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:75:      throw new NotFoundException(`No pay runs found 
+for employee ${employeeId} in year ${year}`);
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:76:    }
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:77:
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:78:    // Accumulate T4 boxes
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:79:    let employmentIncome = 0;
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:80:    let cppContributions = 0;
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:81:    let cpp2Contributions = 0;
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:82:    let eiPremiums = 0;
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:85:    let cpp2PensionableEarnings = 0;
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:86:    let eiInsurableEarnings = 0;
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:87:
+> src\T4\t4.service.backup-before-integrity-20260829-214827.ts:88:    for (const line of payRunLines) {
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:89:      employmentIncome += Number(line.grossPay);
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:90:      cppContributions += Number(line.cppEmployee);
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:91:      cpp2Contributions += Number(line.cpp2Employee);
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:92:      eiPremiums += Number(line.eiEmployee);
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:93:      incomeTaxDeducted += Number(line.federalTax) + 
+Number(line.provincialTax);
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:94:      cppPensionableEarnings += 
+Number(line.grossPay); // Most employment income is CPP pensionable
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:95:      cpp2PensionableEarnings += 
+Number(line.grossPay);
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:96:      eiInsurableEarnings += Number(line.grossPay); 
+// Most employment income is EI insurable
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:170:      throw new ForbiddenException('You do not have 
+access to this company');
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:171:    }
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:172:
+> src\T4\t4.service.backup-before-integrity-20260829-214827.ts:173:    return this.prisma.t4Slip.findMany({
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:174:      where: {
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:175:        companyId,
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:176:        year,
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:177:      },
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:178:      include: {
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:179:        employee: true,
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:180:      },
+  src\T4\t4.service.backup-before-integrity-20260829-214827.ts:181:      orderBy: {
+  src\T4\T4.SERVICE.ts:22:      throw new ForbiddenException('You do not have access to this company');
+  src\T4\T4.SERVICE.ts:23:    }
+  src\T4\T4.SERVICE.ts:24:
+> src\T4\T4.SERVICE.ts:25:    const employees = await this.prisma.employee.findMany({
+  src\T4\T4.SERVICE.ts:26:      where: {
+  src\T4\T4.SERVICE.ts:27:        companyId,
+  src\T4\T4.SERVICE.ts:28:        isActive: true,
+  src\T4\T4.SERVICE.ts:29:      },
+  src\T4\T4.SERVICE.ts:30:    });
+  src\T4\T4.SERVICE.ts:31:
+  src\T4\T4.SERVICE.ts:32:    const results = [];
+  src\T4\T4.SERVICE.ts:33:
+  src\T4\T4.SERVICE.ts:67:    const yearStart = new Date(`${year}-01-01T00:00:00.000Z`);
+  src\T4\T4.SERVICE.ts:68:    const yearEndExclusive = new Date(`${year + 1}-01-01T00:00:00.000Z`);
+  src\T4\T4.SERVICE.ts:69:
+> src\T4\T4.SERVICE.ts:70:    const payRunLines = await this.prisma.payRunLine.findMany({
+  src\T4\T4.SERVICE.ts:71:      where: {
+  src\T4\T4.SERVICE.ts:72:        employeeId,
+> src\T4\T4.SERVICE.ts:73:        payRun: {
+  src\T4\T4.SERVICE.ts:74:          status: {
+  src\T4\T4.SERVICE.ts:75:            in: ['FINALIZED', 'PAID'],
+  src\T4\T4.SERVICE.ts:76:          },
+  src\T4\T4.SERVICE.ts:77:          payDate: {
+  src\T4\T4.SERVICE.ts:78:            gte: yearStart,
+  src\T4\T4.SERVICE.ts:79:            lt: yearEndExclusive,
+  src\T4\T4.SERVICE.ts:80:          },
+  src\T4\T4.SERVICE.ts:81:        },
+  src\T4\T4.SERVICE.ts:82:      },
+  src\T4\T4.SERVICE.ts:83:      include: {
+> src\T4\T4.SERVICE.ts:84:        payRun: true,
+  src\T4\T4.SERVICE.ts:85:      },
+  src\T4\T4.SERVICE.ts:86:    });
+  src\T4\T4.SERVICE.ts:87:
+> src\T4\T4.SERVICE.ts:88:    if (payRunLines.length === 0) {
+  src\T4\T4.SERVICE.ts:89:      throw new NotFoundException(
+  src\T4\T4.SERVICE.ts:90:        `No finalized or paid pay runs found for employee ${employeeId} in year ${year}`,
+  src\T4\T4.SERVICE.ts:91:      );
+  src\T4\T4.SERVICE.ts:92:    }
+  src\T4\T4.SERVICE.ts:93:
+  src\T4\T4.SERVICE.ts:94:    let employmentIncome = 0;
+  src\T4\T4.SERVICE.ts:95:    let cppContributions = 0;
+  src\T4\T4.SERVICE.ts:96:    let cpp2Contributions = 0;
+  src\T4\T4.SERVICE.ts:100:    let cpp2PensionableEarnings = 0;
+  src\T4\T4.SERVICE.ts:101:    let eiInsurableEarnings = 0;
+  src\T4\T4.SERVICE.ts:102:
+> src\T4\T4.SERVICE.ts:103:    for (const line of payRunLines) {
+  src\T4\T4.SERVICE.ts:104:      employmentIncome += Number(line.grossPay);
+  src\T4\T4.SERVICE.ts:105:      cppContributions += Number(line.cppEmployee);
+  src\T4\T4.SERVICE.ts:106:      cpp2Contributions += Number(line.cpp2Employee);
+  src\T4\T4.SERVICE.ts:107:      eiPremiums += Number(line.eiEmployee);
+  src\T4\T4.SERVICE.ts:108:      incomeTaxDeducted +=
+  src\T4\T4.SERVICE.ts:109:        Number(line.federalTax) + Number(line.provincialTax);
+  src\T4\T4.SERVICE.ts:110:
+  src\T4\T4.SERVICE.ts:111:      cppPensionableEarnings += Number(line.grossPay);
+  src\T4\T4.SERVICE.ts:182:      throw new ForbiddenException('You do not have access to this company');
+  src\T4\T4.SERVICE.ts:183:    }
+  src\T4\T4.SERVICE.ts:184:
+> src\T4\T4.SERVICE.ts:185:    return this.prisma.t4Slip.findMany({
+  src\T4\T4.SERVICE.ts:186:      where: {
+  src\T4\T4.SERVICE.ts:187:        companyId,
+  src\T4\T4.SERVICE.ts:188:        year,
+  src\T4\T4.SERVICE.ts:189:      },
+  src\T4\T4.SERVICE.ts:190:      include: {
+  src\T4\T4.SERVICE.ts:191:        employee: true,
+  src\T4\T4.SERVICE.ts:192:      },
+  src\T4\T4.SERVICE.ts:193:      orderBy: {
+  src\time-entry\time-entry.service.ts:84:
+  src\time-entry\time-entry.service.ts:85:  async findAll(organizationId: string, employeeId?: string) {
+  src\time-entry\time-entry.service.ts:86:    if (employeeId) await this.employeeForOrganization(organizationId, 
+employeeId);
+> src\time-entry\time-entry.service.ts:87:    return prisma.timeEntry.findMany({
+  src\time-entry\time-entry.service.ts:88:      where: employeeId
+  src\time-entry\time-entry.service.ts:89:        ? { employeeId, employee: { company: { organizationId } } }
+  src\time-entry\time-entry.service.ts:90:        : { employee: { company: { organizationId } } },
+  src\time-entry\time-entry.service.ts:91:      include: { employee: true },
+  src\time-entry\time-entry.service.ts:92:      orderBy: [{ workDate: 'desc' }, { createdAt: 'desc' }],
+  src\time-entry\time-entry.service.ts:93:    });
+  src\time-entry\time-entry.service.ts:94:  }
+  src\time-entry\time-entry.service.ts:95:
+
+
