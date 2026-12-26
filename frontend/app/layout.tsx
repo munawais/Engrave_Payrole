@@ -3,8 +3,8 @@ import "./globals.css";
 import ClientReady from "./client-ready";
 
 export const metadata: Metadata = {
-  title: { default: "Engrave Payrole · A better way to payday", template: "%s · Engrave Payrole" },
-  description: "A thoughtful workspace for your people, hours, and Canadian payroll. Make room for a better payday with Engrave Payrole.",
+  title: { default: "Engrave On Payrole · A better way to payday", template: "%s · Engrave On Payrole" },
+  description: "A thoughtful workspace for your people, hours, and Canadian payroll. Make room for a better payday with Engrave On Payrole.",
   icons: { icon: { url: "/engrave-mark.svg", type: "image/svg+xml" } },
 };
 

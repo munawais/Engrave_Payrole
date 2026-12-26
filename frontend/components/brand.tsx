@@ -7,5 +7,5 @@ export function BrandMark({ className = "" }: { className?: string }) {
   </svg>;
 }
 export default function Brand({ className = "", compact = false }: { className?: string; compact?: boolean }) {
-  return <span className={`brand ${className}`} aria-label="Engrave Payrole"><BrandMark className="brand-mark"/>{!compact && <span className="brand-wordmark">Engrave<span>Payrole</span></span>}</span>;
+  return <span className={`brand ${className}`} aria-label="Engrave On Payrole"><BrandMark className="brand-mark"/>{!compact && <span className="brand-wordmark">Engrave On<span>Payrole</span></span>}</span>;
 }

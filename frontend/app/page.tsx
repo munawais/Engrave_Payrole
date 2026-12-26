@@ -93,7 +93,7 @@ export default function LoginPage() {
   }
 
   return <AuthShell>
-    <div className="auth-form-heading"><span className="auth-form-kicker">YOUR NEXT GREAT PAYDAY STARTS HERE</span><h2>Welcome back<span>.</span></h2><p>A fresh start to a smoother workday.<br/>Sign in to your Engrave Payrole workspace.</p></div>
+    <div className="auth-form-heading"><span className="auth-form-kicker">YOUR NEXT GREAT PAYDAY STARTS HERE</span><h2>Welcome back<span>.</span></h2><p>A fresh start to a smoother workday.<br/>Sign in to your Engrave On Payrole workspace.</p></div>
     {error && <div role="alert" className="ep-alert ep-alert-error">{error}</div>}
     <form onSubmit={handleSubmit} method="post" action="/api/auth/login" className="auth-form">
       <label className="ep-field" htmlFor="email"><span>Work email</span><div className="input-with-icon"><Icon name="mail" size={18}/><input id="email" name="email" type="email" required defaultValue="" placeholder="you@company.com" autoComplete="email"/></div></label>

@@ -83,7 +83,7 @@ test('account menus, search, guide, navigation and logout work for all four acco
     await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
     const nav = page.getByRole('dialog', { name: 'Navigation', exact: true });
     await expect(nav).toBeVisible();
-    await nav.getByRole('link', { name: 'Engrave Payrole home', exact: true }).click();
+    await nav.getByRole('link', { name: 'Engrave On Payrole home', exact: true }).click();
     await expect(nav).not.toBeVisible();
     await page.getByRole('button', { name: 'Account menu', exact: true }).click();
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
