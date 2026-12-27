@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "prisma generate && tsc -p tsconfig.json",
+    "build:vercel": "npm run build && node prisma/setup-deployment.cjs",
     "start": "ts-node src/main.ts",
     "start:dev": "node --watch -r ts-node/register src/main.ts",
     "start:prod": "node dist/main.js",
@@ -11,6 +12,8 @@
     "test": "npm run build && node --test test/*.test.cjs",
     "test:integration": "npm run build && node --test --test-concurrency=1 test/integration.cjs test/employee-payslips.integration.cjs test/workspace-management.integration.cjs test/auth-deactivation.integration.cjs test/self-profile.integration.cjs test/hosted-sample.integration.cjs test/admin-provisioning.integration.cjs",
     "db:deploy": "prisma migrate deploy",
+    "db:production:status": "node --env-file=.env.admin.local node_modules/prisma/build/index.js migrate status",
+    "db:production:migrate": "node --env-file=.env.admin.local node_modules/prisma/build/index.js migrate deploy",
     "prebuild": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
     "db:seed": "node prisma/seed-demo.cjs",
     "db:seed:sample": "node --env-file=.env.sample-seed.local prisma/seed-sample-workspace.cjs",

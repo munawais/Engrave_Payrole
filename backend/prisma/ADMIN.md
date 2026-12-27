@@ -2,7 +2,28 @@
 
 Use `ADMIN_EMAIL` and `ADMIN_PASSWORD` to provision a real `PLATFORM_ADMIN` account independently of sample data. An existing active platform admin is reused without changing its password. An email belonging to any other role or an inactive account is rejected. New administrators must change their temporary password at first login.
 
-This is a manual command. Setting the environment variables alone does not create an account, and the command is not run during Vercel builds or server startup.
+The account can be provisioned automatically during a Vercel Production deployment or manually using the commands below. Server startup does not change administrator accounts.
+
+## Automatic Vercel deployment
+
+`backend/vercel.json` installs build dependencies and selects `npm run build:vercel`. This compiles the backend first, then performs database setup only when Vercel sets `VERCEL_ENV=production`. Preview and local builds skip database setup.
+
+Use the backend project's existing **Production** environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | The application's PostgreSQL connection URL |
+| `DATABASE_URL_UNPOOLED` | The direct connection URL for the same database/branch when using Neon pooling; the Neon integration normally supplies it |
+| `ADMIN_EMAIL` | Your private platform-admin login email |
+| `ADMIN_PASSWORD` | A private temporary password of 16+ characters when creating a new administrator |
+
+The deployment applies pending migrations using the direct connection and creates the administrator if the email is unused. An existing active platform admin is preserved, including its current password. After the first administrator has been created, `ADMIN_PASSWORD` can be removed; keep `ADMIN_EMAIL` so later deployments can verify that account.
+
+Push the configuration to `main` and deploy that commit to Production. No private local `.env` file is needed in Vercel. Ensure access to system environment variables is enabled so `VERCEL_ENV` is available. The build log reports migration progress and whether the account was created or preserved, without printing passwords.
+
+Take a current database backup before the first automatic migration. Review later migrations before releasing them; schema changes can complete before a later deployment stage fails, so changes must remain compatible with the currently serving code. A migration or provisioning failure stops this build. Existing tables without compatible migration history require a reviewed migration/baseline rather than an automatic reset.
+
+Automatic deployment setup does not seed sample customers, employees or payroll. Continue using the separate sample-workspace command for those records.
 
 ## Private local environment file
 
@@ -30,7 +51,24 @@ npx prisma generate
 npm run db:admin
 ```
 
-Review the target database. Before writing to an existing production database, take a current backup or snapshot. Apply once:
+Review the target database. Before writing to an existing production database, take a current backup or snapshot. The database also needs the application's tables and migrations; configuring Vercel environment variables does not create them.
+
+Check migration status using the same private database URL:
+
+```bash
+npm run db:production:status
+```
+
+The status command is read-only. It can exit with code 1 when migrations are pending. Review the reported migration names before applying them. If it reports failed/divergent history, or an existing nonempty database without migration history, resolve that history before proceeding; do not reset a database containing customer records.
+
+Apply the reviewed pending migrations, then check status again:
+
+```bash
+npm run db:production:migrate
+npm run db:production:status
+```
+
+Then provision the administrator once:
 
 ```bash
 npm run db:admin -- --apply
