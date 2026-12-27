@@ -9,10 +9,12 @@
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.cjs",
-    "test:integration": "npm run build && node --test test/integration.cjs test/employee-payslips.integration.cjs test/workspace-management.integration.cjs test/auth-deactivation.integration.cjs test/self-profile.integration.cjs",
+    "test:integration": "npm run build && node --test --test-concurrency=1 test/integration.cjs test/employee-payslips.integration.cjs test/workspace-management.integration.cjs test/auth-deactivation.integration.cjs test/self-profile.integration.cjs test/hosted-sample.integration.cjs test/admin-provisioning.integration.cjs",
     "db:deploy": "prisma migrate deploy",
     "prebuild": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
-    "db:seed": "node prisma/seed-demo.cjs"
+    "db:seed": "node prisma/seed-demo.cjs",
+    "db:seed:sample": "node --env-file=.env.sample-seed.local prisma/seed-sample-workspace.cjs",
+    "db:admin": "node --env-file=.env.admin.local prisma/provision-admin.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",

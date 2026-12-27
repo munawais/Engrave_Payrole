@@ -7,6 +7,7 @@ import { PayrollRulesService } from '../payroll-rules/payroll-rules.service';
 import { PaymentDto } from '../payment.dto';
 import { parseDate } from '../date';
 import { payslipSnapshot } from '../pay-stub/payslip-snapshot';
+import { samplePayrollVisible } from '../sample-payroll';
 
 const include = { company: true, lines: { include: { employee: true, ruleSet: true } } } as const;
 
@@ -126,9 +127,10 @@ export class PayrollService {
     });
   }
 
-  async findAll(organizationId: string, companyId: string) {
+  async findAll(organizationId: string, companyId: string, includeSamples = false) {
     await this.assertCompanyAccess(companyId, organizationId);
-    const runs = await this.prisma.payRun.findMany({ where: { companyId, status: { not: 'SAMPLE' } }, include, orderBy: { payDate: 'desc' } });
+    const showSamples = includeSamples && samplePayrollVisible(organizationId);
+    const runs = await this.prisma.payRun.findMany({ where: { companyId, ...(showSamples ? {} : { status: { not: 'SAMPLE' as const } }) }, include, orderBy: { payDate: 'desc' } });
     return runs.map(run => ({ ...run, employeeCount: run.lines.length, totalRegularHours: run.lines.reduce((n,l) => n + Number(l.regularHours), 0), totalOvertimeHours: run.lines.reduce((n,l) => n + Number(l.overtimeHours), 0), totalHours: run.lines.reduce((n,l) => n + Number(l.regularHours) + Number(l.overtimeHours), 0) }));
   }
 

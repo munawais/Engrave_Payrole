@@ -3,6 +3,7 @@ import { PayRunStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { PayslipQueryDto } from './payslip-query.dto';
 import PDFDocument from 'pdfkit';
+import { samplePayrollVisible } from '../sample-payroll';
 
 type Actor = { id: string; organizationId: string; role: string };
 const amountKeys = ['regularHours','overtimeHours','grossPay','cppEmployee','cpp2Employee','eiEmployee','cppEmployer','cpp2Employer','eiEmployer','totalEmployerContributions','federalTax','provincialTax','totalDeductions','netPay'] as const;
@@ -13,8 +14,8 @@ type Line = Prisma.PayRunLineGetPayload<{ include: typeof include }>;
 export class PayStubService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private readableStatuses(): PayRunStatus[] {
-    return process.env.NODE_ENV === 'production' ? ['FINALIZED', 'PAID'] : ['FINALIZED', 'PAID', 'SAMPLE'];
+  private readableStatuses(organizationId: string): PayRunStatus[] {
+    return samplePayrollVisible(organizationId) ? ['FINALIZED', 'PAID', 'SAMPLE'] : ['FINALIZED', 'PAID'];
   }
 
   private async scope(actor: Actor) {
@@ -43,7 +44,7 @@ export class PayStubService {
     if (!scope.companyIds.length || query.companyId && !scope.companyIds.includes(query.companyId)) throw new ForbiddenException('Ask your workspace admin for payslip access');
     const base: Prisma.PayRunLineWhereInput = {
       ...(scope.selfService ? { employeeId: scope.employee.id } : {}),
-      payRun: { ...(query.payRunId ? { id: query.payRunId } : {}), companyId: query.companyId || { in: scope.companyIds }, status: { in: this.readableStatuses() } },
+      payRun: { ...(query.payRunId ? { id: query.payRunId } : {}), companyId: query.companyId || { in: scope.companyIds }, status: { in: this.readableStatuses(actor.organizationId) } },
     };
     const where: Prisma.PayRunLineWhereInput = { AND: [base,
       ...(query.year ? [{ payRun: { payDate: { gte: new Date(Date.UTC(query.year, 0, 1)), lt: new Date(Date.UTC(query.year + 1, 0, 1)) } } }] : []),
@@ -57,7 +58,7 @@ export class PayStubService {
     const [lines, total, dates] = await this.prisma.$transaction([
       this.prisma.payRunLine.findMany({ where, include, orderBy: [{ payRun: { payDate: 'desc' } }, { id: 'asc' }], skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
       this.prisma.payRunLine.count({ where }),
-      this.prisma.payRun.findMany({ where: { companyId: query.companyId || { in: scope.companyIds }, status: { in: this.readableStatuses() }, ...(scope.selfService ? { lines: { some: { employeeId: scope.employee.id } } } : {}) }, select: { payDate: true }, distinct: ['payDate'] }),
+      this.prisma.payRun.findMany({ where: { companyId: query.companyId || { in: scope.companyIds }, status: { in: this.readableStatuses(actor.organizationId) }, ...(scope.selfService ? { lines: { some: { employeeId: scope.employee.id } } } : {}) }, select: { payDate: true }, distinct: ['payDate'] }),
     ]);
     return { items: lines.map(line => this.present(line)), total, page: query.page, pageSize: query.pageSize, years: [...new Set(dates.map(d => d.payDate.getUTCFullYear()))].sort((a,b) => b-a) };
   }
@@ -67,7 +68,7 @@ export class PayStubService {
     const line = await this.prisma.payRunLine.findUnique({ where: { id }, include });
     if (!line) throw new NotFoundException('Payslip not found');
     if (line.payRun.company.organizationId !== actor.organizationId || !scope.companyIds.includes(line.payRun.companyId) || scope.selfService && line.employeeId !== scope.employee?.id) throw new ForbiddenException('You do not have access to this payslip');
-    if (!this.readableStatuses().includes(line.payRun.status)) throw new NotFoundException('Payslip is available after payroll is finalized');
+    if (!this.readableStatuses(actor.organizationId).includes(line.payRun.status)) throw new NotFoundException('Payslip is available after payroll is finalized');
     return line;
   }
 

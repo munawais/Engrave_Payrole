@@ -124,7 +124,7 @@ export default function PayrollHistoryPage() {
     setRuns([]); setLoading(true);
     setError("");
 
-    apiFetch(`${API}/pay-runs?companyId=${encodeURIComponent(companyId)}`, {
+    apiFetch(`${API}/pay-runs?companyId=${encodeURIComponent(companyId)}&includeSamples=true`, {
       headers: headers(), signal: controller.signal,
     })
       .then((response) => response.json())
@@ -135,6 +135,7 @@ export default function PayrollHistoryPage() {
   }, [companyId]);
 
   const selectedCompany = companies.find((company) => company.id === companyId);
+  const hasSamples = runs.some((run) => run.status === "SAMPLE");
 
   const visibleRuns = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -203,6 +204,7 @@ export default function PayrollHistoryPage() {
           </header>
 
           <section className="mx-auto max-w-7xl p-6">
+            {hasSamples && <p className="payslip-sample-note" role="note">Sample payroll history. These amounts are illustrative and no payment was made. Sample records are excluded from financial and tax totals.</p>}
             <div className="rounded-xl bg-white p-6 shadow-sm">
               <div className="grid gap-3 md:grid-cols-2">
                 <input
@@ -222,6 +224,7 @@ export default function PayrollHistoryPage() {
                   <option value="CALCULATED">Calculated</option>
                   <option value="FINALIZED">Finalized</option>
                   <option value="PAID">Paid</option>
+                  {hasSamples && <option value="SAMPLE">Sample</option>}
                 </select>
               </div>
 
@@ -298,7 +301,7 @@ export default function PayrollHistoryPage() {
                             </td>
 
                             <td className="px-3 py-4">
-                              {run.status || "DRAFT"}
+                              {run.status === "SAMPLE" ? "Sample" : run.status || "DRAFT"}
                             </td>
 
                             <td className="px-3 py-4">

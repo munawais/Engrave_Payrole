@@ -33,12 +33,13 @@ export class PayrollController {
   }
 
   @Get()
-  async findAll(@Request() req: any, @Query('companyId') companyId?: string) {
+  async findAll(@Request() req: any, @Query('companyId') companyId?: string, @Query('includeSamples') includeSamples?: string) {
     if (!companyId) {
       throw new BadRequestException('companyId query parameter is required');
     }
 
-    const runs = await this.payrollService.findAll(req.user.organizationId, companyId);
+    if (includeSamples !== undefined && !['true', 'false'].includes(includeSamples)) throw new BadRequestException('includeSamples must be true or false');
+    const runs = await this.payrollService.findAll(req.user.organizationId, companyId, includeSamples === 'true');
     return runs.map(run => this.visibleRun(req, run));
   }
 
@@ -63,6 +64,6 @@ async markPaid(@Request() req: any, @Param('id') id: string, @Body() body: Payme
 return this.visibleRun(req, await this.payrollService.markPaid(id, body, req.user.id, req.user.organizationId));
 }
 private visibleRun(req, run) {
-  return ['FINALIZED', 'PAID'].includes(run.status) && !req.user.payslipCompanyIds.includes(run.companyId) ? { ...run, lines: [], payslipsRestricted: true } : run;
+  return ['FINALIZED', 'PAID', 'SAMPLE'].includes(run.status) && !req.user.payslipCompanyIds.includes(run.companyId) ? { ...run, lines: [], payslipsRestricted: true } : run;
 }
 }

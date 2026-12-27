@@ -43,6 +43,10 @@ The seed creates an Engrave Demo Workspace, two companies, five synthetic employ
 
 Administrators created through the workspace form must change their temporary password at first sign-in. All four demo logins can be used immediately. There is no public path to promote an account to platform admin.
 
+To provision your actual platform administrator using `ADMIN_EMAIL` and `ADMIN_PASSWORD`, follow [Platform admin provisioning](backend/prisma/ADMIN.md). Its dedicated command previews the target database, creates only the admin account, and preserves existing accounts and credentials.
+
+For a separate sample workspace in a hosted database that already contains customer data, follow [Hosted sample workspace](backend/prisma/SAMPLE_WORKSPACE.md). Its dedicated preview/apply command creates one customer login, four employee profiles and twelve explicitly SAMPLE payslips, reuses or privately provisions a platform admin, and preserves existing records and passwords. Production sample visibility is enabled only for explicitly configured workspace IDs.
+
 ## Workspace, user and employee management
 
 The platform-admin workspace list provides **Edit** and **Remove** actions. Edit changes the name and active status. Inactive workspaces block every workspace administrator, workspace user and employee from signing in. Valid credentials receive “Your workspace has been deactivated. Please contact the platform administrator.” Existing sessions are rejected on their next API request and return to sign-in with the same explanation. Reactivation allows fresh logins; old sessions stay revoked. Remove permanently deletes an inactive, empty workspace only after the exact name is entered. Workspaces containing company/payroll records can be deactivated while their records are retained. Platform-administration organizations are protected from these actions, and changes are audited.
